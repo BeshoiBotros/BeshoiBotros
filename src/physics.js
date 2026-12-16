@@ -24,11 +24,11 @@ export function step(c,u,dt){
  const throttle=brake?0:u.gas?1:u.brake?-1:0
  const steer=c.steer*(.035+.53/(1+(a/12)**1.6))
  const slip=Math.atan2(w,Math.max(3,a))
- const kick=(u.hand?1:throttle>0&&a>7?clamp((Math.abs(slip)-.1)*2.4,0,.82):0)
+ const kick=(u.hand?1:throttle>0&&a>7?clamp((Math.abs(slip)-.092)*2.85,0,.8):0)
  c.slide=approach(c.slide,kick,dt*(kick>c.slide?4:1.25))
  const traction=(off?.59:1)*s.grip
  const engine=Math.min(8.7*s.power/485*1430/s.weight,s.power*630/(s.weight*Math.max(a,1)))
- const drive=throttle>0?engine*(1-c.slide*.43):throttle<0&&v>-10?-5:0
+ const drive=throttle>0?engine*(1-c.slide*.43*(s.drive==="AWD"?.48:1)):throttle<0&&v>-10?-5:0
  const drag=(off?1.9:.32)+.00125*a*a+(brake?11:0)+(u.hand?5:0)
  const accel=drive-clamp(v/dt,-drag,drag)
  c.load+=(accel-c.load)*dt*7
@@ -58,7 +58,8 @@ export function step(c,u,dt){
    c.x-=p.rx*push;c.z-=p.rz*push
    const impact=c.vx*p.rx+c.vz*p.rz
    if(impact*side>0){
-    c.vx=(c.vx-p.rx*impact*1.24)*.94;c.vz=(c.vz-p.rz*impact*1.24)*.94
+    const keep=1-Math.min(.36,Math.abs(impact)*.021)
+    c.vx=(c.vx-p.rx*impact*1.24)*keep;c.vz=(c.vz-p.rz*impact*1.24)*keep
     c.omega*=.5;c.crash=Math.min(1,c.crash+Math.abs(impact)*.09)
     if(Math.abs(impact)>2)c.chain=c.grace=0
    }
@@ -73,7 +74,7 @@ export function step(c,u,dt){
  if(c.distance>=N){c.laps++;c.distance-=N;c.lastLap=c.elapsed;c.elapsed=0}
  const deg=Math.abs(slip)*180/Math.PI
  if(v>6&&deg>9&&deg<69&&!off&&c.crash<.1){
-  c.grace=1.5;c.mult=Math.min(5,1+Math.floor(c.chain/500))
+  c.grace=1.5;c.mult=Math.min(5,1+Math.floor(c.chain/160))
   c.chain+=dt*deg*c.speed*.42*c.mult
  }else if((c.grace-=dt)<=0){
   c.points+=Math.floor(c.chain);c.chain=0;c.mult=1

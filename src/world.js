@@ -43,7 +43,7 @@ function instances(scene,geo,material,poses,shadows=true){
  obj.castShadow=shadows;obj.receiveShadow=true;scene.add(obj)
  return obj
 }
-function landscape(scene,rock,ground){
+function landscape(scene,rock,ground,soft){
  // Distance field keeps the terrain flush with both shoulders.
  const n=240,size=1440,cell=size/n,ox=-900,oz=-800
  const dist=new Float32Array((n+1)**2).fill(110)
@@ -60,7 +60,7 @@ function landscape(scene,rock,ground){
   const x=pos.getX(k),z=pos.getZ(k),d=dist[k],ridge=hills(x,z),edge=Math.min(1,Math.max(0,(d-12)/72))
   const mix=Math.max(0,Math.min(1,(x+55+Math.sin(z*.018)*29+(ridge-52)*.44)/97))
   const coast=mix>.48
-  const y=height(x,z)-.66+lerp(ridge*1.25-6,-104,mix)*edge+Math.max(0,d-65)*.31*(1-2*mix)
+  const y=height(x,z)-1.12+lerp(ridge*1.25-6,-104,mix)*edge+Math.max(0,d-65)*.31*(1-2*mix)
   pos.setY(k,y)
   const shade=rand()*.17+.52+noise(.09*x,.09*z)*.51
   colors.push(shade,shade,shade*.92)
@@ -81,8 +81,24 @@ function landscape(scene,rock,ground){
  const land=mesh(scene,terrain,new T.MeshLambertMaterial({map:ground,vertexColors:true}));land.receiveShadow=true
  const rockGeo=new T.DodecahedronGeometry(1,0)
  rock.repeat.set(3,2)
- instances(scene,rockGeo,new T.MeshLambertMaterial({map:rock,flatShading:true}),stones)
- instances(scene,new T.PlaneGeometry(),trees(),plants)
+ // Spatial batches let the camera and shadow frusta reject entire hillsides.
+ const patches=[]
+ function partition(geo,material,poses){
+  const cells=new Map()
+  for(const pose of poses){
+   const key=Math.floor(pose[0]/105)+':'+Math.floor(pose[2]/105)
+   if(!cells.has(key))cells.set(key,[])
+   cells.get(key).push(pose)
+  }
+  for(const list of cells.values()){
+   const group=instances(scene,geo,material,list)
+   group.computeBoundingSphere()
+   patches.push(group)
+  }
+ }
+ partition(rockGeo,new T.MeshLambertMaterial({map:rock,flatShading:true}),stones)
+ partition(new T.PlaneGeometry(),trees(),plants)
+ scene.userData.patches=patches
  // Layered headlands around the bay
  for(let ring=0;ring<3;ring++){
   let rows=[]
@@ -158,7 +174,7 @@ function coastalRoad(scene,asphalt,normal){
  instances(scene,new T.PlaneGeometry(),mat(0xffffff,0,.68,{map:chevron}),signs)
 }
 export const sun=V(.495,.119,-.86).normalize()
-export function world(scene,[sky,asphalt,normal,rock,ground]){
+export function world(scene,[sky,asphalt,normal,rock,ground],soft){
  for(const t of [asphalt,normal,rock,ground]){
   t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4
   if(t!==normal)t.colorSpace=T.SRGBColorSpace
@@ -220,6 +236,11 @@ export function world(scene,[sky,asphalt,normal,rock,ground]){
  key.shadow.bias=-.00025;key.shadow.normalBias=.018;key.shadow.radius=2
  scene.add(key,key.target)
  coastalRoad(scene,asphalt,normal)
- landscape(scene,rock,ground)
- return (p,time)=>{key.target.position.copy(p);key.position.copy(p).addScaledVector(sun,79);dome.position.copy(p);sea.material.uniforms.time.value=time}
+ landscape(scene,rock,ground,soft)
+ return (p,time)=>{
+  for(const obj of scene.userData.patches){
+   const sphere=obj.boundingSphere
+   obj.visible=sphere.center.distanceTo(p)-sphere.radius<(soft?235:500)
+  }
+  key.target.position.copy(p);key.position.copy(p).addScaledVector(sun,79);dome.position.copy(p);sea.material.uniforms.time.value=time}
 }

@@ -18,10 +18,11 @@ async function setup(){
  const soft=debug&&/swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
  const camera=new T.PerspectiveCamera(36,innerWidth/innerHeight,.07,4200),scene=new T.Scene()
  const textures=new T.TextureLoader(),base=import.meta.env.BASE_URL
- const maps=await Promise.all([new RGBELoader().loadAsync(base+'sky.hdr'),...['asphalt_02','normal','cliff_side','coast_land_rocks_01'].map(name=>textures.loadAsync(base+name+'.jpg'))].map(async p=>{
+ const file=name=>window.apexFiles?.[name]??base+name
+ const maps=await Promise.all([new RGBELoader().loadAsync(file('sky.hdr')),...['asphalt_02','normal','cliff_side','coast_land_rocks_01'].map(name=>textures.loadAsync(file(name+'.jpg')))].map(async p=>{
   const t=await p;$('progress').value++;return t
  }))
- const place=world(scene,maps)
+ const place=world(scene,maps,soft)
  if(soft||innerWidth<800){
   scene.traverse(o=>{if(o.isDirectionalLight)o.shadow.mapSize.set(1024,1024)
    if(o.isInstancedMesh&&o.material.alphaTest)o.castShadow=false})
@@ -102,7 +103,7 @@ async function setup(){
   if(!playing){
    if(k==='ArrowRight'||k==='KeyD')select(selected+1)
    if(k==='ArrowLeft'||k==='KeyA')select(selected-1)
-   if(k==='Enter'&&document.activeElement.tagName!=='BUTTON'||k==='KeyW'||k==='ArrowUp'){e.preventDefault();start()}
+   if(k==='Enter'&&(!document.activeElement.matches('button:focus-visible')||document.activeElement.matches('#next,#prev'))||k==='KeyW'||k==='ArrowUp'){e.preventDefault();start()}
   }else{
    if(k==='Space')e.preventDefault()
    if(k==='KeyR')recover()
@@ -139,13 +140,13 @@ async function setup(){
    camera.fov=36
   }else{
    yaw=angle(yaw+angle(c.yaw+c.slip*.58-yaw)*(1-Math.exp(-dt*8)))
-   const forward=V(Math.sin(yaw),0,-Math.cos(yaw)),back=mode===0?6.44:mode===1?9.03:-.77
+   const forward=V(Math.sin(yaw),0,-Math.cos(yaw)),back=mode===0?(portrait?7.6:6.44):mode===1?9.03:-.77
    const dy=grade*Math.cos(road.yaw-yaw)
    const shake=c.crash*(Math.random()-.5)*.22
    camera.position.copy(p).addScaledVector(forward,-back)
    camera.position.y+=(mode===0?2.21:mode===1?3.66:1.24)-back*dy+shake
    const target=p.clone().addScaledVector(forward,mode===2?13:5.3)
-   target.y+=(mode===0?.78:mode===1?.46:.88)+dy*(mode===2?13:5.3)
+   target.y+=(mode===0?(portrait?.13:.78):mode===1?.46:.88)+dy*(mode===2?13:5.3)
    camera.lookAt(target)
    camera.rotateZ(-c.roll*.46)
    camera.fov=(mode===0?56:mode===1?58:69)+Math.min(10,c.speed*.23)+(portrait?16:0)
