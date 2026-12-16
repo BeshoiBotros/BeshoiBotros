@@ -61,7 +61,7 @@ export function skidEffects(scene){
   const sin=Math.sin(c.yaw),cos=Math.cos(c.yaw)
   const wheel=t=>{
    const x=c.x+cos*t-sin*1.38,z=c.z+sin*t+cos*1.38
-   return V(x,locate(x,z,c.index).y+.03,z)
+   return V(x,(c.map==='coast'?locate(x,z,c.index).y:0)+.03,z)
   }
   const curr=[-.989,-.745,.745,.989].map(wheel)
   if(last&&last[0].distanceTo(curr[0])<.22)return

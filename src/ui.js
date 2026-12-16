@@ -1,3 +1,4 @@
+import {GRID,LIMIT,pads,maps} from './maps.js'
 import {track} from './road.js'
 export const $=id=>document.getElementById(id)
 const paths={
@@ -21,23 +22,51 @@ export const fmt=t=>Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')
 const g=$('map').getContext('2d')
 const path=new Path2D()
 track.forEach(({x,z})=>path.lineTo(x,z));path.closePath()
+const cityPath=new Path2D()
+for(let i=-3;i<=3;i++){
+ const d=GRID*i
+ cityPath.moveTo(d,-LIMIT);cityPath.lineTo(d,LIMIT)
+ cityPath.moveTo(-LIMIT,d);cityPath.lineTo(LIMIT,d)
+}
 function drawMap(c){
  g.clearRect(0,0,390,390);g.save();g.translate(195,216);g.rotate(-c.yaw);g.scale(1.52,1.52);g.translate(-c.x,-c.z)
- g.lineWidth=16;g.strokeStyle='#1a1923';g.stroke(path);g.lineWidth=10;g.strokeStyle='#ffffffdf';g.stroke(path)
- g.fillStyle='#ceff36';g.fillRect(-10,-2,20,4);g.restore()
+ if(c.map==='coast'){
+  g.lineWidth=16;g.strokeStyle='#1a1923';g.stroke(path);g.lineWidth=10;g.strokeStyle='#ffffffdf';g.stroke(path)
+  g.fillStyle='#ceff36';g.fillRect(-10,-2,20,4)
+ }else{
+  const r=maps.find(m=>m.id===c.map).radius
+  g.fillStyle='#101325c4';g.fillRect(-r,-r,r*2,r*2)
+  if(c.map==='city'){
+   g.lineWidth=28;g.strokeStyle='#c3d6faab';g.stroke(cityPath)
+   g.lineWidth=1.5;g.strokeStyle='white';g.stroke(cityPath)
+  }else{
+   for(const [x,z] of pads){
+    g.beginPath();g.arc(x,z,27,0,2*Math.PI);g.strokeStyle='#fff9';g.lineWidth=24;g.stroke()
+    g.beginPath();g.arc(x,z,14,0,2*Math.PI);g.strokeStyle='#ffb743';g.lineWidth=2;g.stroke()
+   }
+   for(const x of [129,-129]){g.fillStyle='#ffd764';g.fillRect(x,-145,3,290)}
+  }
+  g.lineWidth=4;g.strokeStyle='#ff704a';g.strokeRect(-r,-r,r*2,r*2)
+ }
+ g.restore()
  g.fillStyle='#ceff36';g.strokeStyle='#191925';g.lineWidth=4
  g.beginPath();g.moveTo(195,186);g.lineTo(215,234);g.lineTo(195,225);g.lineTo(175,234);g.closePath();g.fill();g.stroke()
 }
-let best=0
-try{best=Number(localStorage.getItem('apex.best'))||0}catch{}
+const scores={}
 export function hud(c){
+ const key=c.map==='coast'?'apex.best':'apex.best.'+c.map
+ if(scores[key]===undefined){
+  scores[key]=0
+  try{scores[key]=Number(localStorage.getItem(key))||0}catch{}
+ }
+ let best=scores[key]
  if(c.points>best){
-  best=c.points
-  try{localStorage.setItem('apex.best',best)}catch{}
+  best=scores[key]=c.points
+  try{localStorage.setItem(key,best)}catch{}
  }
  $('points').textContent=c.points.toLocaleString('en-US')
  $('best').textContent='BEST  '+best.toLocaleString('en-US')
- $('timer').textContent='LAP '+(c.laps+1)+'  /  '+fmt(c.elapsed)
+ $('timer').textContent=(c.map==='coast'?'LAP '+(c.laps+1):c.map==='city'?'CITY':'PARK')+'  /  '+fmt(c.elapsed)
  $('speed').textContent=Math.round(c.speed*3.6).toString().padStart(3,'0')
  $('gear').textContent=c.gear<0?'R':c.gear
  $('rev').firstChild.style.width=(c.rpm/8000*100)+'%'

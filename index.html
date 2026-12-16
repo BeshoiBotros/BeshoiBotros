@@ -2,7 +2,7 @@
 <html lang="ar">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>APEX DRIFT · ساحل فيرا</title>
+<title>APEX DRIFT · تحدي الدريفت</title>
 <link rel="icon" href="data:,">
 </head>
 <body data-state="menu">
@@ -10,7 +10,12 @@
 <div id="shade"></div>
 <div id="menu">
  <div class="brand"><h1>APEX<span><em></em>DRIFT</span></h1>
- <div class="location"><i data-icon="pin"></i>COSTA VERA<b></b>2.78 KM</div></div>
+ <div class="location"><i data-icon="pin"></i><span id="mapName"></span></div>
+ <div id="venues" role="group" aria-label="اختيار الخريطة">
+  <button data-mapid="city">المدينة</button>
+  <button data-mapid="coast">الساحل</button>
+  <button data-mapid="yard">التدريب</button>
+ </div></div>
  <button id="start" class="primary"><i data-icon="rush"></i>ابدأ القيادة</button>
  <div id="garage"><button id="prev" aria-label="السيارة السابقة"><i data-icon="left"></i></button>
  <div><div id="model"></div><div id="spec"></div><div id="pips"></div></div>
@@ -35,12 +40,12 @@
 <dialog id="panel" dir="rtl">
  <h2 id="heading"></h2>
  <div class="keys">
-  <div>تسارع وفرامل أو رجوع <kbd>W / S</kbd></div><div>توجيه <kbd>A / D</kbd></div>
-  <div>فرامل اليد <kbd>Space</kbd></div><div>الكاميرا <kbd>C</kbd></div>
+  <div>تسارع وفرامل <kbd>W / S</kbd></div><div>توجيه <kbd>A / D</kbd></div>
+  <div>دريفت <kbd>Space</kbd></div><div>الكاميرا <kbd>C</kbd></div>
   <div>العودة للطريق <kbd>R</kbd></div><div>إيقاف مؤقت <kbd>Esc</kbd></div>
  </div>
- <p>استخدم الأسهم أو أزرار اللمس أيضًا. عند دخول المنعطف، اضغط فرامل اليد لوهلة ثم وجّه عكس الانزلاق مع تسارع خفيف. اربط الانزلاقات خلال ثانية ونصف لمضاعفة النقاط.</p>
- <div class="actions"><button id="resume" class="primary">متابعة</button><button id="exit">اختيار السيارة</button></div>
+ <p>وجّه السيارة مع ضغطة قصيرة على زر الدريفت. اترك الزر وخفّف التوجيه لاستعادة التماسك. اضغط الفرامل لإيقاف الانزلاق. للرجوع للخلف، ارفع إصبعك عن الفرامل بعد الوقوف واضغطها ثانية.</p>
+ <div class="actions"><button id="resume" class="primary">متابعة</button><button id="exit">السيارة والخريطة</button></div>
 </dialog>
 <div id="load"><h2>APEX <span>DRIFT</span></h2><progress id="progress" max="6" value="0"></progress><div id="status" dir="rtl">جارٍ تجهيز المضمار</div></div>
 <script type="module" src="/src/main.js"></script>

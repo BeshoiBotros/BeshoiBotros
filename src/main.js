@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {RGBELoader} from 'three/addons/loaders/RGBELoader.js'
+import {district} from './district.js'
+import {maps as venues,respawn,junction,LIMIT,HALF_ROAD} from './maps.js'
 import {world} from './world.js'
 import {carModel,V} from './car.js'
 import {reset,specs,step,angle} from './physics.js'
@@ -16,23 +18,38 @@ async function setup(){
  renderer.shadowMap.type=T.PCFSoftShadowMap
  const gl=renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info')
  const soft=debug&&/swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
- const camera=new T.PerspectiveCamera(36,innerWidth/innerHeight,.07,4200),scene=new T.Scene()
+ const camera=new T.PerspectiveCamera(36,innerWidth/innerHeight,.07,4200)
  const textures=new T.TextureLoader(),base=import.meta.env.BASE_URL
  const file=name=>window.apexFiles?.[name]??base+name
  const maps=await Promise.all([new RGBELoader().loadAsync(file('sky.hdr')),...['asphalt_02','normal','cliff_side','coast_land_rocks_01'].map(name=>textures.loadAsync(file(name+'.jpg')))].map(async p=>{
   const t=await p;$('progress').value++;return t
  }))
- const place=world(scene,maps,soft)
- if(soft||innerWidth<800){
-  scene.traverse(o=>{if(o.isDirectionalLight)o.shadow.mapSize.set(1024,1024)
-   if(o.isInstancedMesh&&o.material.alphaTest)o.castShadow=false})
+ let scene,place,effects,venue=0
+ const worlds=[],audio=new AudioBus()
+ function setMap(n){
+  venue=(n+venues.length)%venues.length
+  const {id,title}=venues[venue]
+  document.body.dataset.map=id
+  $('mapName').textContent=title
+  document.querySelectorAll('[data-mapid]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.mapid===id))
+  if(car)scene.remove(car.root)
+  if(!worlds[venue]){
+   const stage=new T.Scene()
+   const update=id==='coast'?world(stage,maps,soft):district(stage,id,maps,soft)
+   if(soft||innerWidth<800)stage.traverse(o=>{
+    if(o.isDirectionalLight)o.shadow.mapSize.set(1024,1024)
+    if(o.isInstancedMesh&&o.material.alphaTest)o.castShadow=false
+   })
+   worlds[venue]={scene:stage,place:update,effects:skidEffects(stage)}
+  }
+  ;({scene,place,effects}=worlds[venue])
+  select(selected)
  }
- const effects=skidEffects(scene),audio=new AudioBus()
  const models=[],c=reset(),pressed=new Set(),touch=new Map()
- let selected=0,car,playing=false,paused=false,mode=0,yaw=0,dirty=true,last=0,clock=0,acc=0,quality=1,frames=0,frameSum=0
+ let selected=3,car,playing=false,paused=false,mode=0,yaw=0,dirty=true,last=0,clock=0,acc=0,quality=1,frames=0,frameSum=0
  const keys=key=>pressed.has(key)||Array.from(touch.values()).includes(key)
  function resize(){
-  const cap=soft&&playing?700:1820*quality
+  const cap=soft&&playing?870:2100*quality
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,cap/innerWidth,cap*.77/innerHeight))
   renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight
   dirty=true
@@ -41,7 +58,7 @@ async function setup(){
   selected=(n+specs.length)%specs.length
   if(car)scene.remove(car.root)
   car=models[selected]??=carModel(selected)
-  scene.add(car.root);reset(c,specs[selected]);yaw=c.yaw
+  scene.add(car.root);reset(c,specs[selected],0,venues[venue].id);yaw=c.yaw
   $('model').textContent=c.spec.name
   $('spec').textContent=c.spec.power+' HP  ·  '+c.spec.drive+'  ·  '+c.spec.weight+' KG'
   $('pips').innerHTML=specs.map((_,i)=>'<b class="'+(selected===i?'active':'')+'"></b>').join('')
@@ -66,7 +83,8 @@ async function setup(){
  }
  function recover(){
   const {index,points,distance,elapsed,laps,lastLap}=c
-  reset(c,c.spec,index);Object.assign(c,{points,distance,elapsed,laps,lastLap});yaw=c.yaw
+  const pos=c.map==='coast'?{}:respawn(c)
+  reset(c,c.spec,index,c.map);Object.assign(c,{points,distance,elapsed,laps,lastLap},pos);yaw=c.yaw
   effects(c,0,true)
  }
  function switchAudio(){
@@ -81,6 +99,7 @@ async function setup(){
   }catch{$('full').hidden=true;$('full').style.display='none'}
  }
  if(!document.fullscreenEnabled)$('full').style.display='none'
+ document.querySelectorAll('[data-mapid]').forEach((el,i)=>el.onclick=()=>setMap(i))
  $('start').onclick=start;$('next').onclick=()=>select(selected+1);$('prev').onclick=()=>select(selected-1)
  $('help').onclick=$('pause').onclick=panel
  $('resume').onclick=close
@@ -101,6 +120,7 @@ async function setup(){
   if(k==='KeyF')fullscreen()
   if(k==='Escape'){e.preventDefault();panel();return}
   if(!playing){
+   if(['Digit1','Digit2','Digit3'].includes(k))setMap(+k.slice(-1)-1)
    if(k==='ArrowRight'||k==='KeyD')select(selected+1)
    if(k==='ArrowLeft'||k==='KeyA')select(selected-1)
    if(k==='Enter'&&(!document.activeElement.matches('button:focus-visible')||document.activeElement.matches('#next,#prev'))||k==='KeyW'||k==='ArrowUp'){e.preventDefault();start()}
@@ -120,17 +140,18 @@ async function setup(){
  })
  function draw(dt,u){
   const p=V(c.x,c.y,c.z),road=track[c.index]
-  const grade=(track[wrap(c.index+1)].y-track[wrap(c.index-1)].y)/(2*ds)
-  place(p,clock)
+  const grade=c.map!=='coast'?0:(track[wrap(c.index+1)].y-track[wrap(c.index-1)].y)/(2*ds)
+  place(p,clock,c)
   car.root.position.copy(p)
   car.root.quaternion.setFromUnitVectors(V(0,1,0),V(-road.rz*grade,1,road.rx*grade).normalize())
   car.root.rotateY(-c.yaw)
   car.body.rotation.set(c.pitch,0,c.roll)
+  if(!playing)car.wheels.forEach(({rim})=>rim.rotation.x=0)
   for(const {hub,rim,front} of car.wheels){
    hub.rotation.y=front?-c.steer*(.1+.43/(1+c.speed*.16)):0
    rim.rotation.x-=dt*c.speed/.36*(c.gear<0?-1:1)
   }
-  car.flare.opacity=u.brake||u.hand?.99:.46
+  car.flare.opacity=u.brake||u.hand?.99:c.map==='city'?.78:.46
   const aspect=camera.aspect,portrait=aspect<1
   if(!playing){
    const dist=Math.max(1,(portrait?.985:1.59)/aspect)
@@ -147,6 +168,14 @@ async function setup(){
    camera.position.y+=(mode===0?2.21:mode===1?3.66:1.24)-back*dy+shake
    const target=p.clone().addScaledVector(forward,mode===2?13:5.3)
    target.y+=(mode===0?(portrait?.13:.78):mode===1?.46:.88)+dy*(mode===2?13:5.3)
+   if(c.map==='city'&&mode!==2){
+    // Keep chase camera on the street side of the buildings.
+    for(let k=0;k<12;k++){
+     const x=camera.position.x,z=camera.position.z
+     if(Math.max(Math.abs(x),Math.abs(z))<LIMIT-1&&Math.min(Math.abs(x-junction(x)),Math.abs(z-junction(z)))<HALF_ROAD)break
+     camera.position.x+=(p.x-x)*.19;camera.position.z+=(p.z-z)*.19;camera.position.y+=.34
+    }
+   }
    camera.lookAt(target)
    camera.rotateZ(-c.roll*.46)
    camera.fov=(mode===0?56:mode===1?58:69)+Math.min(10,c.speed*.23)+(portrait?16:0)
@@ -171,7 +200,7 @@ async function setup(){
   draw(dt,u);dirty=false
   $('progress').value=6;$('load').hidden=true
  }
- window.addEventListener('resize',resize);resize();select(0);requestAnimationFrame(loop)
+ window.addEventListener('resize',resize);resize();setMap(0);requestAnimationFrame(loop)
 }
 setup().catch(e=>{
  console.error(e);$('status').textContent='تعذّر التشغيل. تأكد من دعم WebGL 2 واتصال الشبكة، ثم أعد تحميل الصفحة.'

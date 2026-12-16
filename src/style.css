@@ -81,3 +81,18 @@ p{font-size:14px;color:#d2d6dc;margin:1.2em 0}
  #mapPanel,#gauge{bottom:27%}#combo,#score strong{font-size:32px}#combo{top:20%}
  dialog{max-width:80vw;padding:14px 22px}.keys{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;font-size:13px}dialog p{font-size:12px;margin:.6em 0}.actions button{height:42px}
 }
+#venues{display:flex;align-items:center;margin-top:1.45vh;gap:4px}
+#venues button{border:1px solid #c0d5e16b;min-width:clamp(74px,7.1vw,116px);height:clamp(38px,5.3vh,54px);border-radius:4px;background:#0c111dd1;color:white;font-size:clamp(14px,1.14vw,20px);transform:skew(-5deg);backdrop-filter:blur(10px)}
+#venues button[aria-pressed="true"]{border-color:var(--lime);color:var(--lime);box-shadow:inset 0 -2px var(--lime)}
+#venues button:hover{background:#292b3b}
+body[data-map="city"] #shade{background:linear-gradient(90deg,#040918ab,transparent 51%),linear-gradient(0deg,#020311ee,transparent 31%),radial-gradient(ellipse at 58% 44%,transparent 46%,#02041d70)}
+body[data-map="city"][data-state="drive"] #shade{background:linear-gradient(180deg,#0007,transparent 20%,transparent 71%,#020317aa)}
+@media(max-aspect-ratio:1/1){
+ .brand{top:8.4%}h1{font-size:min(20vw,11.2vh)}
+ #venues{margin-top:1vh}#venues button{min-width:75px;height:36px}
+ .location{margin-top:1.9vh}#garage{bottom:16%}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .brand{top:8%}h1{font-size:min(12vw,19vh)}
+ #venues button{min-width:62px;height:33px;font-size:13px}
+}
