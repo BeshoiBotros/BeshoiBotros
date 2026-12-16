@@ -23,7 +23,8 @@ export function respawn(c){
 // Resolve two discs along the car, so the nose and tail clear curbs during a drift.
 export function collide(c,impact){
  const limit=(c.map==='city'?LIMIT:184)-1.04
- for(const offset of [-1.32,1.32]){
+ const half=c.spec.wheelbase*.5
+ for(const offset of [-half,half]){
   const x=c.x+Math.sin(c.yaw)*offset,z=c.z-Math.cos(c.yaw)*offset
   if(Math.abs(x)>limit)impact(c,Math.sign(x),0,Math.abs(x)-limit)
   if(Math.abs(z)>limit)impact(c,0,Math.sign(z),Math.abs(z)-limit)

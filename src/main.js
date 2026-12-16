@@ -60,7 +60,7 @@ async function setup(){
   car=models[selected]??=carModel(selected)
   scene.add(car.root);reset(c,specs[selected],0,venues[venue].id);yaw=c.yaw
   $('model').textContent=c.spec.name
-  $('spec').textContent=c.spec.power+' HP  ·  '+c.spec.drive+'  ·  '+c.spec.weight+' KG'
+  $('spec').textContent=(c.spec.model?c.spec.model+'  ·  ':'')+c.spec.drive+'  ·  '+c.spec.power+' PS  ·  '+c.spec.torque+' NM'
   $('pips').innerHTML=specs.map((_,i)=>'<b class="'+(selected===i?'active':'')+'"></b>').join('')
   dirty=true
  }
@@ -100,6 +100,18 @@ async function setup(){
  }
  if(!document.fullscreenEnabled)$('full').style.display='none'
  document.querySelectorAll('[data-mapid]').forEach((el,i)=>el.onclick=()=>setMap(i))
+ const modes=['road','sport','off']
+ const modeNames={road:'ثبات كامل',sport:'رياضي',off:'بدون مساعدة'}
+ function setMode(mode){
+  c.mode=mode
+  for(const el of document.querySelectorAll('[data-mode]'))el.setAttribute('aria-pressed',el.dataset.mode===mode)
+  $('stability').textContent=modeNames[mode]
+  $('stability').title='مساعدة القيادة (V)'
+ }
+ function cycleMode(){setMode(modes[(modes.indexOf(c.mode)+1)%modes.length])}
+ for(const el of document.querySelectorAll('[data-mode]'))el.onclick=()=>setMode(el.dataset.mode)
+ $('stability').onclick=cycleMode
+ setMode('road')
  $('start').onclick=start;$('next').onclick=()=>select(selected+1);$('prev').onclick=()=>select(selected-1)
  $('help').onclick=$('pause').onclick=panel
  $('resume').onclick=close
@@ -117,6 +129,7 @@ async function setup(){
    return
   }
   if(k==='KeyM')switchAudio()
+  if(k==='KeyV')cycleMode()
   if(k==='KeyF')fullscreen()
   if(k==='Escape'){e.preventDefault();panel();return}
   if(!playing){
@@ -146,12 +159,12 @@ async function setup(){
   car.root.quaternion.setFromUnitVectors(V(0,1,0),V(-road.rz*grade,1,road.rx*grade).normalize())
   car.root.rotateY(-c.yaw)
   car.body.rotation.set(c.pitch,0,c.roll)
-  if(!playing)car.wheels.forEach(({rim})=>rim.rotation.x=0)
-  for(const {hub,rim,front} of car.wheels){
-   hub.rotation.y=front?-c.steer*(.1+.43/(1+c.speed*.16)):0
-   rim.rotation.x-=dt*c.speed/.36*(c.gear<0?-1:1)
+  for(const {hub,rim,index} of car.wheels){
+   const wheel=c.tyres[index]
+   hub.rotation.y=-wheel.angle
+   rim.rotation.x=-wheel.rotation
   }
-  car.flare.opacity=u.brake||u.hand?.99:c.map==='city'?.78:.46
+  car.flare.opacity=c.brake>.05||c.hand>.1?.99:c.map==='city'?.78:.46
   const aspect=camera.aspect,portrait=aspect<1
   if(!playing){
    const dist=Math.max(1,(portrait?.985:1.59)/aspect)
@@ -160,7 +173,9 @@ async function setup(){
    camera.lookAt(p.clone().add(portrait?V(0,.95,0):V(-.86,.986,-.65)))
    camera.fov=36
   }else{
-   yaw=angle(yaw+angle(c.yaw+c.slip*.58-yaw)*(1-Math.exp(-dt*8)))
+   // Follow the path of travel through a drift. The hood view follows the body.
+   const chaseTarget=c.yaw+Math.max(-.56,Math.min(.56,c.slip*.62))
+   yaw=mode===2?c.yaw:angle(yaw+angle(chaseTarget-yaw)*(1-Math.exp(-dt*11)))
    const forward=V(Math.sin(yaw),0,-Math.cos(yaw)),back=mode===0?(portrait?7.6:6.44):mode===1?9.03:-.77
    const dy=grade*Math.cos(road.yaw-yaw)
    const shake=c.crash*(Math.random()-.5)*.22
@@ -177,20 +192,36 @@ async function setup(){
     }
    }
    camera.lookAt(target)
-   camera.rotateZ(-c.roll*.46)
+   camera.rotateZ(-c.roll*(mode===2?.69:.21))
    camera.fov=(mode===0?56:mode===1?58:69)+Math.min(10,c.speed*.23)+(portrait?16:0)
   }
   camera.updateProjectionMatrix();renderer.render(scene,camera)
+ }
+ function input(){
+  const steer=Number(keys('KeyD')||keys('ArrowRight'))-Number(keys('KeyA')||keys('ArrowLeft'))
+  const partial=keys('ShiftLeft')||keys('ShiftRight')
+  const gas=keys('KeyW')||keys('ArrowUp'),brake=keys('KeyS')||keys('ArrowDown')
+  let pad
+  try{pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.mapping==='standard')}catch{}
+  const axis=pad?.axes[0]||0
+  const analog=Math.sign(axis)*Math.max(0,Math.abs(axis)-.08)/.92
+  return {
+   steer:steer*(partial?.56:1)||analog,
+   gas:gas?(partial?.43:1):pad?.buttons[7]?.value||0,
+   brake:brake?(partial?.42:1):pad?.buttons[6]?.value||0,
+   hand:keys('Space')||pad?.buttons[0]?.pressed
+  }
  }
  function loop(time){
   requestAnimationFrame(loop)
   let dt=Math.min(.1,Math.max(0,time-last)/1000);last=time
   if(paused||!playing&&!dirty)return
-  const u={steer:Number(keys('KeyD')||keys('ArrowRight'))-Number(keys('KeyA')||keys('ArrowLeft')),gas:keys('KeyW')||keys('ArrowUp'),brake:keys('KeyS')||keys('ArrowDown'),hand:keys('Space')}
+
+  const u=input()
   if(playing){
    acc+=dt;clock+=dt
    while(acc>=1/120){step(c,u,1/120);acc-=1/120}
-   effects(c,dt);audio.update(c,u.gas,true);hud(c)
+   effects(c,dt);audio.update(c,c.throttle,true);hud(c)
    frameSum+=dt
    if(++frames===90){
     if(frameSum>3.1&&quality>.62){quality-=.15;resize()}

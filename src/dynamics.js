@@ -1,0 +1,160 @@
+import {approach,clamp,transmission} from './vehicles.js'
+
+const G=9.81
+const wheelInertia=1.63
+export function newTyres(){
+ return [-1,1,-1,1].map((side,i)=>({side,front:i<2,spin:0,rotation:0,angle:0,load:0,kappa:0,slip:0,fx:0,fy:0,usage:0}))
+}
+
+function controls(c,u,v,w,dt){
+ const speed=Math.hypot(v,w),s=c.spec
+ const gas=clamp(Number(u.gas||0),0,1),brake=clamp(Number(u.brake||0),0,1)
+ // Reverse requires a separate pedal press at rest.
+ if(!brake)c.brakeHold=false
+ if(brake&&!c.reverse&&(speed>.12||gas||c.throttle>.01))c.brakeHold=true
+ if(brake&&!c.brakeHold&&speed<.12&&!gas)c.reverse=true
+ if(!brake&&c.reverse&&(speed<.12||gas&&speed<.4))c.reverse=false
+ const stopping=c.brakeHold||c.reverse&&gas>0
+ const requested=stopping?0:c.reverse?brake*.52:gas
+ c.throttle=approach(c.throttle,requested,dt*(stopping?22:requested>c.throttle?5.4:8))
+ c.brake=approach(c.brake,stopping?(c.reverse?gas:brake):0,dt*(stopping?11:15))
+ c.hand=approach(c.hand,u.hand&&!stopping?1:0,dt*(stopping?28:u.hand?14:8))
+ if(c.hand>.01)c.driftTime=.68
+ else c.driftTime=Math.max(0,c.driftTime-dt)
+ const steer=clamp(u.steer||0,-1,1)
+ const returning=steer*c.steer<=0||Math.abs(steer)<Math.abs(c.steer)
+ c.steer=approach(c.steer,steer,dt*(returning?5.2:2.95))
+ // A gamepad can request partial lock. Shape keyboard strokes and reserve
+ // extra steering travel to countersteer beyond the normal cornering range.
+ const beta=Math.atan2(w,Math.max(3,Math.abs(v)))
+ const rearSlip=Math.atan2(w-s.wheelbase*s.front*c.omega,Math.max(3,Math.abs(v)))
+ const scale=Math.min(s.lock,Math.atan(s.wheelbase*G*1.15/(v*v+22))+.068+.085*clamp((7-speed)/4,0,1))
+ const counter=c.steer*rearSlip>0?Math.min(.45,Math.abs(rearSlip)*1.14):0
+ const shaped=c.steer*(.55+.45*Math.abs(c.steer))
+ const user=shaped*(scale+counter)
+ const stabilizing=c.mode!=='off'&&v>4
+ const road=c.mode==='road'
+ // Steering assist acts at the rack only. Feed back rear slip, not the
+ // centre-of-mass angle caused by rotating normally around a tight corner.
+ const slide=clamp((Math.abs(rearSlip)-.045)/.21,0,1)
+ const feedback=stabilizing?clamp(rearSlip*(road?1.08:.91)*(1+.4*c.brake)*slide-c.omega*(road?.053:.029),-.51,.51):0
+ const goal=clamp(user+feedback,-s.lock,s.lock)
+ c.rack=approach(c.rack,goal,dt*(1.56+Math.min(1,Math.abs(beta)*2)))
+ c.split=s.drive==='RWD'?0:clamp(.24+.17*c.throttle-.10*Math.min(1,speed/40)+.65*Math.abs(beta),.2,.48)
+}
+
+function tyreCurve(u){
+ // Smooth peak and gradual falloff toward sliding friction.
+ return Math.sin(1.55*Math.atan(1.06*u))
+}
+
+export function dynamics(c,u,dt,surface,slope){
+ const {spec:s,tyres:wheels}=c
+ const sin=Math.sin(c.yaw),cos=Math.cos(c.yaw)
+ const v=c.vx*sin-c.vz*cos,w=c.vx*cos+c.vz*sin
+ const speed=Math.hypot(v,w)
+ if(!c.initialized){
+  for(const t of wheels)t.spin=v/s.tyreRadius
+  // A rolling test start must have a feasible gear before the first tick.
+  if(v>0){
+   const shaftRPM=v/s.tyreRadius*s.final*30/Math.PI
+   while(c.gear<8&&shaftRPM*s.gears[c.gear]>s.redline-210)c.gear++
+   c.rpm=Math.max(c.rpm,shaftRPM*s.gears[c.gear])
+  }
+  c.initialized=true
+ }
+ controls(c,u,v,w,dt)
+ const torque=transmission(c,v,dt)
+ const mass=s.mass,L=s.wheelbase,r=s.tyreRadius
+ const frontLoad=clamp(s.front*mass*G-mass*c.load*s.cg/L,.18*mass*G,.84*mass*G)
+ const yawTarget=v*Math.tan(c.rack)/L
+ const yawError=c.omega-clamp(yawTarget,-G/Math.max(2,speed),G/Math.max(2,speed))
+ const sport=c.mode==='sport'
+ const esc=c.mode!=='off'&&v>3
+ const rearSlip=Math.atan2(w-L*s.front*c.omega,Math.max(3,Math.abs(v)))
+ const risk=Math.abs(rearSlip)+.13*Math.max(0,Math.abs(yawError)-.22)
+ const threshold=c.brake>.05?.085:sport?.315:c.driftTime>0?.219:.122
+ const correction=esc?clamp((risk-threshold)*4.6,0,1):0
+ const rearPressure=c.hand*(esc?clamp(1-(risk-threshold)*9,0,1):1)
+ const transfer=mass*s.cg*c.lat
+ let totalX=0,totalY=0,moment=0,slide=0
+ c.abs=false;c.tc=false;c.esc=correction>.05
+ // A clutch-type locking differential resists left/right speed differences.
+ const frontLock=clamp((wheels[1].spin-wheels[0].spin)*8,-90,90)
+ const rearLock=clamp((wheels[3].spin-wheels[2].spin)*32,-510,510)
+ for(const t of wheels){
+  const front=t.front,side=t.side
+  const arm=front?L*(1-s.front):-L*s.front
+  const track=s.track[front?0:1],offset=side*track*.5
+  const axleLoad=front?frontLoad:mass*G-frontLoad
+  const load=clamp(axleLoad*.5-side*transfer*(front?.56:.44)/track,axleLoad*.035,axleLoad*.965)
+  t.load=load
+  const mu=surface*clamp(1-.105*(load/(mass*G*.25)-1),.82,1.11)
+  const capX=load*s.muX*mu,capY=load*s.muY*mu
+  t.angle=front?Math.atan2(Math.tan(c.rack)*L,L-offset*Math.tan(c.rack)):0
+  const ca=Math.cos(t.angle),sa=Math.sin(t.angle)
+  const forward=v-c.omega*offset,lateral=w+c.omega*arm
+  const along=ca*forward+sa*lateral,cross=ca*lateral-sa*forward
+  const divisor=Math.max(3.6,Math.abs(along))
+  const slip=-cross/divisor
+  t.slip=Math.atan(slip)
+  let drive=torque*(front?c.split:1-c.split)*.5
+  // Disengage the driveline while the simulated rear handbrake locks.
+  drive*=1-rearPressure
+  let demand=c.brake*mass*G*(front?.49:.255)
+  if(front&&side===Math.sign(rearSlip))demand+=correction*capX*.85
+  if(!front&&c.brake)demand*=1-correction*.62
+  const hand=front?0:rearPressure
+  const lsd=-(front?frontLock:rearLock)*side
+  const friction=capX*r
+  const gripReserve=Math.sqrt(Math.max(.08,1-Math.min(1,Math.abs(slip)*7)**2))
+  if(c.mode!=='off'&&drive>0){
+   const allowable=friction*(sport&&Math.abs(c.steer)>.15?1.02:1.001)*Math.max(sport?.56:.19,gripReserve)*(1-correction*.94)
+   if(drive>allowable){drive=allowable;c.tc=true}
+  }
+  // Release more pressure at the rear to preserve lateral grip in trail braking.
+  const absLimit=Math.min(capX,load*1.205*mu)*Math.max(front?.6:.28,gripReserve)*.985
+  if(demand>absLimit)c.abs=true
+  const braking=Math.min(demand,absLimit)*r+hand*4300
+  // Wheel dynamics run faster than chassis integration to resolve static
+  // friction near zero speed without numerical stick/slip oscillations.
+  let fx=0,fy=0
+  const count=Math.max(2,Math.ceil(dt*capX*r*r*14/(wheelInertia*divisor*1.2)))
+  const h=dt/count
+  for(let i=0;i<count;i++){
+   const kappa=(t.spin*r-along)/divisor
+   const sx=12*kappa,sy=(front?9.6:10.4)*slip
+   const combined=Math.hypot(sx,sy)
+   const factor=combined>1e-6?tyreCurve(combined)/combined:1.643
+   const x=capX*sx*factor,y=capY*sy*factor
+   fx+=x;fy+=y
+   const free=t.spin+(drive+lsd-x*r)*h/wheelInertia
+   t.spin=approach(free,0,braking*h/wheelInertia)
+   t.kappa=kappa
+  }
+  fx/=count;fy/=count
+  t.rotation+=t.spin*dt
+  t.fx=fx;t.fy=fy;t.usage=Math.hypot(fx/capX,fy/capY)
+  const x=fx*ca-fy*sa,y=fx*sa+fy*ca
+  totalX+=x;totalY+=y;moment+=arm*y-offset*x
+  if(!front)slide=Math.max(slide,Math.abs(t.kappa),Math.abs(t.slip))
+ }
+ const drag=.5*1.225*s.cdA*speed,rolling=mass*G*(surface<.8?.046:.013)/Math.max(speed,.55)
+ const ax=(totalX-(drag+rolling)*v)/mass
+ const ay=(totalY-(drag+rolling)*w)/mass
+ const fxWorld=sin*ax+cos*ay-slope.x*G
+ const fzWorld=-cos*ax+sin*ay-slope.z*G
+ c.vx+=fxWorld*dt;c.vz+=fzWorld*dt
+ c.omega+=moment/s.inertia*dt
+ // Static hold on low gradients, including the automatic hill hold at rest.
+ if(Math.hypot(c.vx,c.vz)<.12&&Math.abs(c.omega)<.1&&(!c.throttle||c.brake||c.hand)){
+  c.vx=c.vz=c.omega=0
+  for(const t of wheels)t.spin=0
+ }
+ c.yaw+=c.omega*dt
+ c.load+=(ax-c.load)*(1-Math.exp(-dt*11));c.lat+=(ay-c.lat)*(1-Math.exp(-dt*14))
+ c.roll+=(c.lat*.0055-c.roll)*(1-Math.exp(-dt*9))
+ c.pitch+=(c.load*.0038-c.pitch)*(1-Math.exp(-dt*9))
+ c.slide=clamp((slide-.085)*2.6,0,1)
+ c.x+=dt*c.vx;c.z+=dt*c.vz
+}

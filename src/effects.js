@@ -26,10 +26,11 @@ export class AudioBus{
   let t=this.ctx.currentTime
   const set=(param,value)=>param.setTargetAtTime(value,t,.038)
   set(this.master.gain,this.enabled&&driving?.55:0)
-  for(const [osc,r] of this.voices)set(osc.frequency,c.rpm/32*r)
-  set(this.engine.gain,gas?.108:.049)
+  for(const [osc,r] of this.voices)set(osc.frequency,c.rpm*c.spec.cylinders/240*r)
+  set(this.engine.gain,(.035+gas*.073)*(c.shift>0?.61:1))
   set(this.tyre.frequency,860+Math.sin(t*27)*36+Math.abs(c.slip)*230)
-  set(this.squeal.gain,c.speed>5?Math.min(.48,Math.abs(c.slip)*1.19+c.slide*.14):0)
+  const scrub=Math.max(...c.tyres.map(t=>Math.abs(t.slip)))
+  set(this.squeal.gain,c.speed>5?Math.min(.48,Math.max(0,scrub-.048)*1.23+c.slide*.14):0)
   set(this.air.gain,.003*c.speed+c.crash*.52)
  }
 }
@@ -57,13 +58,14 @@ export function skidEffects(scene){
    s.material.opacity-=dt*.37;s.position.y+=dt*.82;s.position.x+=dt*.66;s.scale.addScalar(dt*2.23)
    if(s.material.opacity<=0)s.visible=false
   })
-  if(c.speed<5||Math.abs(c.slip)<.135&&c.slide<.46){last=null;return}
+  if(c.speed<4||c.slide<.18){last=null;return}
   const sin=Math.sin(c.yaw),cos=Math.cos(c.yaw)
   const wheel=t=>{
-   const x=c.x+cos*t-sin*1.38,z=c.z+sin*t+cos*1.38
+   const x=c.x+cos*t-sin*c.spec.wheelbase*.5,z=c.z+sin*t+cos*c.spec.wheelbase*.5
    return V(x,(c.map==='coast'?locate(x,z,c.index).y:0)+.03,z)
   }
-  const curr=[-.989,-.745,.745,.989].map(wheel)
+  const half=c.spec.track[1]/2
+  const curr=[-half-.12,-half+.12,half-.12,half+.12].map(wheel)
   if(last&&last[0].distanceTo(curr[0])<.22)return
   for(let j of [0,2]){
    if(last){
@@ -71,7 +73,7 @@ export function skidEffects(scene){
     pts.forEach((p,i)=>p.toArray(buf,head*18+i*3));head=(head+1)%1250;geo.attributes.position.needsUpdate=true
    }
    const s=particles[index++%particles.length];s.visible=true;s.position.copy(curr[j]);s.position.y+=.21
-   s.material.opacity=.19+Math.min(.4,Math.abs(c.slip));s.scale.setScalar(.85+Math.random()*.75)
+   s.material.opacity=(c.map==='city'?.32:.46)*c.slide+.07;s.scale.setScalar(.85+Math.random()*.75)
   }
   last=curr
  }

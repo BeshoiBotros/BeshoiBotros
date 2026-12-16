@@ -96,3 +96,24 @@ body[data-map="city"][data-state="drive"] #shade{background:linear-gradient(180d
  .brand{top:8%}h1{font-size:min(12vw,19vh)}
  #venues button{min-width:62px;height:33px;font-size:13px}
 }
+#modes{display:flex;gap:4px;margin-top:1.2vh}
+#modes button{padding-inline:2px;white-space:nowrap;border:1px solid #c0d5e16b;border-radius:4px;width:clamp(74px,7.1vw,116px);height:clamp(35px,4.7vh,48px);background:#0c111dd1;transform:skew(-5deg);font-size:clamp(12px,1.04vw,17px)}
+#modes button:hover{color:white;background:#292b3b}
+#modes button[aria-pressed=true]{color:#081320;border-color:transparent;background:var(--lime)}
+#telemetry{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+#stability{pointer-events:auto;border-radius:4px;padding:0 13px;height:35px;font-size:13px;background:#101625c2;order:1}
+#stability:hover{color:var(--lime)}
+#aids{color:#ffce4a;font:700 16px var(--tech)}
+#readings{text-align:right;font:700 12px var(--tech);letter-spacing:.08em;padding-top:5px;white-space:pre}
+#model{white-space:nowrap}
+@media(max-aspect-ratio:1/1){
+ #modes button{width:75px;height:35px}
+ #spec{font-size:10px}#garage{gap:3vw}#model{font-size:clamp(23px,6.5vw,33px)}
+ #telemetry{margin-bottom:2px}#readings{font-size:10px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #modes button{width:62px;height:32px;font-size:10px}
+ #modes{margin-top:5px}#stability{height:29px;font-size:11px}
+ #readings{font-size:10px}#gauge{right:2.5vw}
+ #mapPanel,#gauge{bottom:calc(5% + clamp(66px,10vw,105px))}
+}

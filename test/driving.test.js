@@ -10,8 +10,8 @@ for(const spec of specs){
   for(let i=0;i<240/dt&&!c.laps;i++){
    const target=track[wrap(c.index+7)]
    const error=angle(Math.atan2(target.x-c.x,c.z-target.z)-c.yaw)
-   const steer=Math.max(-1,Math.min(1,2.2*error-.12*c.omega))
-   step(c,{steer,gas:c.speed<15,brake:c.speed>17},dt)
+   const steer=Math.max(-1,Math.min(1,4.4*error-.32*c.omega))
+   step(c,{steer,gas:Math.max(0,Math.min(1,(15.3-c.speed)*.77)),brake:c.speed>17},dt)
    assert.ok(Math.abs(c.dist)<1)
    assert.equal(c.crash,0)
   }
@@ -19,23 +19,6 @@ for(const spec of specs){
   assert.ok(c.lastLap>170&&c.lastLap<200)
  })
 }
-test('handbrake initiates oversteer, multiplier increases and points bank after grip recovers',()=>{
- const c=reset()
- let slip=0,mult=0
- for(let i=0;i<810;i++){
-  const p=track[c.index+12]
-  const follow=2.1*angle(Math.atan2(p.x-c.x,c.z-p.z)-c.yaw)-.12*c.omega
-  const steer=i>500?Math.max(-1,Math.min(1,follow)):i>=400&&i<440?1:0
-  step(c,{gas:i<520,steer,hand:i>=405&&i<455},dt)
-  slip=Math.max(slip,Math.abs(c.slip));mult=Math.max(mult,c.mult)
-  assert.ok(Math.abs(c.dist)<2)
- }
- assert.ok(slip>.25)
- assert.ok(mult>=2)
- assert.ok(c.points>160)
- assert.equal(c.chain,0)
- assert.ok(Math.abs(c.slip)<.02)
-})
 test('reverse through the start does not award a lap',()=>{
  const c=reset()
  for(let i=0;i<200;i++)step(c,{steer:0,brake:true},dt)
@@ -56,75 +39,72 @@ for(const spec of specs){
   const start=c.z
   for(let i=0;i<360;i++)step(c,{brake:true},dt)
   assert.equal(c.speed,0)
-  assert.ok(start-c.z>14&&start-c.z<18)
+  const meanDecel=(80/3.6)**2/(2*(start-c.z))
+  assert.ok(meanDecel>9&&meanDecel<11.6)
   assert.equal(c.gear,1)
   step(c,{},dt)
   for(let i=0;i<70;i++)step(c,{brake:true},dt)
   assert.equal(c.gear,-1)
+  assert.ok(c.vz>0)
  })
- test(spec.name+' stabilizes a slide with both brakes pressed',()=>{
+ test(spec.name+' brakes out of a slide progressively, with pedal priority over throttle and handbrake',()=>{
   const c=reset({},spec,0,'yard')
-  Object.assign(c,{yaw:Math.PI/10,vz:-80/3.6,omega:.3,slide:.8,driftDir:1})
-  for(let i=0;i<300;i++){
+  Object.assign(c,{yaw:Math.PI/10,vz:-80/3.6,omega:.3})
+  for(let i=0;i<360;i++){
    step(c,{brake:true,hand:i<60,gas:i<45},dt)
-   if(i>32)assert.ok(Math.abs(c.slip)<Math.PI/60)
+   if(i===28)assert.ok(Math.abs(c.slip)>.12)
+   if(i>160)assert.ok(Math.abs(c.slip)<.12)
+   assert.ok(Math.abs(c.yaw)<.55)
    assert.notEqual(c.gear,-1)
   }
   assert.equal(c.speed,0)
-  assert.ok(Math.abs(c.x)<1.5)
+  assert.ok(Math.abs(c.x)<5)
+ })
+ test(spec.name+' stops with all pedals and full steering held',()=>{
+  const c=reset({},spec,0,'yard')
+  c.vz=-22.2
+  for(let i=0;i<480;i++){
+   step(c,{gas:true,steer:1,hand:true,brake:i>=85},dt)
+   if(i===83)assert.ok(Math.abs(c.slip)>.12)
+   assert.ok(Math.abs(c.slip)<.36)
+   if(i>155&&c.speed>8)assert.ok(Math.abs(c.slip)<.12)
+  }
+  assert.equal(c.speed,0)
+  assert.equal(c.gear,1)
  })
 }
-test('city roads permit free turns through the intersection and keep cars outside blocks',()=>{
+test('city roads allow free movement through junctions and block entry into buildings',()=>{
  const c=reset({},specs[3],0,'city')
  Object.assign(c,{z:0,yaw:Math.PI/2})
- for(let i=0;i<600;i++)step(c,{gas:true},dt)
- assert.ok(c.x>90&&Math.abs(c.z)<.01)
+ for(let i=0;i<800;i++)step(c,{gas:true},dt)
+ assert.ok(c.x>104&&Math.abs(c.z)<.01)
  assert.equal(c.crash,0)
- Object.assign(c,{x:40,z:0,vx:0,vz:-24,yaw:0})
+ reset(c,c.spec,0,'city')
+ Object.assign(c,{x:40,z:0,vz:-24})
  let hit=false
  for(let i=0;i<120;i++){
   step(c,{gas:true},dt)
   hit||=c.crash>0
-  assert.ok(c.z>=-11.7)
+  assert.ok(c.z>=-14+1.04+c.spec.wheelbase/2-1e-6)
  }
  assert.ok(hit);assert.equal(c.laps,0)
 })
-test('S4 drifts around a corner, settles on release and retains grip under power',()=>{
- const c=reset({},specs[3],0,'yard')
- c.vz=-17
- let peak=0
- for(let i=0;i<360;i++){
-  step(c,{gas:true,steer:i<210?1:0,hand:i<120},dt)
-  peak=Math.max(peak,Math.abs(c.slip))
- }
- assert.ok(peak>.23&&peak<.4)
- assert.ok(c.yaw>1.4&&c.yaw<2)
- assert.ok(Math.abs(c.slip)<.01)
- assert.equal(c.slide,0)
-})
-test('braking with steering held does not restart the slide or reverse after stopping',()=>{
- for(const spec of specs){
-  const c=reset({},spec,0,'yard')
-  c.vz=-22
-  for(let i=0;i<360;i++){
-   step(c,{gas:true,steer:1,hand:true,brake:i>=85},dt)
-   if(i===83)assert.ok(Math.abs(c.slip)>.21)
-   if(i>115)assert.ok(Math.abs(c.slip)<.05)
+for(const [model,turn,duration,gas] of [['G82',305,270,.46],['F90',224,318,.43]]){
+ test(model+' drifts around the first right in Nova City, recovers and banks a combo',()=>{
+  const c=reset({mode:'sport'},specs.find(s=>s.model===model),0,'city')
+  let peak=0,mult=0
+  for(let i=0;i<1020;i++){
+   const steering=i>=turn&&i<turn+duration
+   step(c,{gas:i<turn||i>turn+duration?1:gas,steer:steering?1:0,hand:steering&&i<turn+54},dt)
+   peak=Math.max(peak,Math.abs(c.slip))
+   mult=Math.max(mult,c.mult)
+   assert.equal(c.crash,0)
   }
-  assert.equal(c.speed,0)
-  assert.equal(c.gear,1)
- }
-})
-test('Bavaria can drift through the first right turn on Nova Street',()=>{
- const c=reset({},specs[3],0,'city')
- let peak=0
- for(let i=0;i<700;i++){
-  step(c,{gas:true,steer:i>=282&&i<484?1:0,hand:i>=282&&i<422},dt)
-  peak=Math.max(peak,Math.abs(c.slip))
-  assert.equal(c.crash,0)
- }
- assert.ok(peak>.28&&peak<.35)
- assert.ok(c.points>220)
- assert.ok(c.x>54&&Math.abs(c.z)<2)
- assert.ok(Math.abs(c.yaw-Math.PI/2)<.08)
-})
+  assert.ok(peak>.2&&peak<.38)
+  assert.ok(mult>=2&&c.points>180)
+  assert.equal(c.chain,0)
+  assert.ok(c.x>45&&Math.abs(c.z)<3)
+  assert.ok(Math.abs(c.yaw-Math.PI/2)<.1)
+  assert.ok(Math.abs(c.slip)<.02)
+ })
+}

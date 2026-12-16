@@ -69,7 +69,9 @@ export function hud(c){
  $('timer').textContent=(c.map==='coast'?'LAP '+(c.laps+1):c.map==='city'?'CITY':'PARK')+'  /  '+fmt(c.elapsed)
  $('speed').textContent=Math.round(c.speed*3.6).toString().padStart(3,'0')
  $('gear').textContent=c.gear<0?'R':c.gear
- $('rev').firstChild.style.width=(c.rpm/8000*100)+'%'
+ $('rev').firstChild.style.width=Math.min(100,c.rpm/c.spec.redline*100)+'%'
+ $('readings').textContent=Math.round(c.rpm/10)*10+' RPM   /   '+(Math.abs(c.lat)/9.81).toFixed(2)+' G'
+ $('aids').textContent=c.abs?'ABS':c.esc?'DSC':c.tc?'TC':''
  $('combo').innerHTML=c.chain>0?'+'+Math.floor(c.chain)+'  ×'+c.mult+'<small>DRIFT  /  '+Math.round(Math.abs(c.slip)*57.296)+'°</small>':''
  $('notice').textContent=c.crash>.25?'IMPACT':c.lastLap&&c.elapsed<4?'LAP   '+fmt(c.lastLap):''
  drawMap(c)

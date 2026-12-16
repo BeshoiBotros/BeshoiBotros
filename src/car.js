@@ -35,19 +35,19 @@ export function batch(root){
  for(const [m,geos] of groups)mesh(root,mergeGeometries(geos),m)
 }
 export function carModel(id){
- const coupe=id===3
+ const sedan=id===4,bavarian=id===3||sedan
  const spec=specs[id],root=new T.Group(),body=new T.Group(),wheels=[]
  root.add(body)
- const paint=new T.MeshPhysicalMaterial({color:spec.color,metalness:coupe?.38:.55,roughness:coupe?.21:.185,clearcoat:1,clearcoatRoughness:.067,side:T.DoubleSide})
+ const paint=new T.MeshPhysicalMaterial({color:spec.color,metalness:bavarian?.38:.55,roughness:bavarian?.21:.185,clearcoat:1,clearcoatRoughness:.067,side:T.DoubleSide})
  const carbon=mat(0x111219,.4,.32),rubber=mat(0x111014,.02,.71),trim=mat(0x060509,.2,.5),steel=mat(0x93989f,.9,.19),dark=mat(0x313237,.78,.28)
  const glass=mat(0x1b2733,.6,.085),red=mat(0x730308,.36,.16)
  const led=new T.MeshBasicMaterial({color:0xff1b0a,toneMapped:false}),white=new T.MeshBasicMaterial({color:0xf6fbff})
  const box=(m,x,y,z,w,h,l,r=.012,group=body)=>mesh(group,r?new RoundedBoxGeometry(w,h,l,2,r):new T.BoxGeometry(w,h,l),m,x,y,z)
  const line=(m,r,pts)=>mesh(body,new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>V(...p))),pts.length*4,r,6),m)
- const axle=1.38,wide=id===1?.035:coupe?.014:0
+ const axle=bavarian?1.43:1.38,wide=id===1?.035:bavarian?.014:0
  // Continuous side skins with circular wheel cutouts and flared shoulders.
  const width=z=>.951+wide+.083*Math.exp(-(((Math.abs(z)-axle)/.49)**2))-.114*Math.max(0,Math.abs(z)-1.83)**1.6
- const hood=z=>.835+z*.049+(coupe?.082*Math.max(0,-z/1.8):0)-(coupe?.175:.32)*Math.max(-z-1.54,0)**1.6+.043*Math.exp(-(((z-1.63)/.44)**2))
+ const hood=z=>.835+z*.049+(bavarian?.082*Math.max(0,-z/1.8):0)-(bavarian?.175:.32)*Math.max(-z-1.54,0)**1.6+.043*Math.exp(-(((z-1.63)/.44)**2))
  const ends=z=>z>0?2.28:-2.33
  const fl=z=>.061*Math.exp(-(((Math.abs(z)-axle)/.52)**2))
  for(const side of [-1,1]){
@@ -70,16 +70,24 @@ export function carModel(id){
   // rocker panel, door shut lines and mirrors
   box(carbon,.937*side,.147,0,.128,.099,1.97,.03)
   box(paint,.961*side,.215,-.03,.07,.066,1.92).rotation.x=-.04
+  if(sedan){
+   for(const z of [-.13,.821]){
+    line(trim,.005,[[z-.06,.232],[z,.55],[z,.824]].map(([d,h])=>[side*(width(d)-.011),h,d]))
+    box(dark,side*(width(z-.142)-.006),.754,z-.142,.036,.041,.179)
+    box(steel,side*width(z-.142),.759,z-.142,.031,.016,.155)
+   }
+  }else{
   line(trim,.005,[[-.84,.79],[-.86,.53],[-.79,.258],[.47,.258],[.71,.47],[.78,.854]].map(([z,h])=>[(width(z)-.018)*side,h,z]))
   box(dark,side*.966,.736,.491,.025,.034,.213)
+  }
   line(carbon,.031,[[side*.85,.88,-.65],[side*.99,.928,-.72],[side*1.098,.975,-.73]])
   box(carbon,side*1.087,.992,-.737,.252,.114,.157,.055).rotation.y=side*.28
   box(paint,side*1.087,1.022,-.75,.25,.073,.148,.03).rotation.y=side*.28
   box(steel,side*1.087,.988,-.664,.192,.074,.014,.006).rotation.y=side*.28
-  if(coupe){
+  if(bavarian){
    line(dark,.006,[[-1.85,.799],[-.8,.795],[.6,.808],[1.45,.835],[2.21,.852]].map(([z,y])=>[side*width(z),y,z]))
    for(let j=0;j<4;j++)box(carbon,side*.97,.597-j*.047,-.878+j*.014,.017,.027,.14).rotation.z=-side*.03
-   box(steel,side*.966,.74,.478,.026,.011,.186)
+   if(!sedan)box(steel,side*.966,.74,.478,.026,.011,.186)
    continue
   }
   // flared intakes
@@ -87,9 +95,9 @@ export function carModel(id){
   for(let j=0;j<3;j++)box(dark,side*.992,.356+j*.055,.814,.025,.017,.198,0).rotation.y=side*.12
  }
  // Glasshouse sections: z, full height, width at roof, belt height, belt width.
- const lift=coupe?.125:id===1?.091:id===2?.053:0
+ const lift=sedan?.153:bavarian?.082:id===1?.091:id===2?.053:0
  const cab=[[-1.18,.827,.72,.793,.849],[-1,.936,.68,.804,.873],[-.55,1.178,.628,.812,.88],[-.295,1.264,.626,.821,.88],[-.14,1.292,.633,.83,.883],[.28,1.31,.635,.86,.868],[.54,1.292,.64,.87,.855],[.73,1.245,.657,.88,.85],[1.14,1.106,.692,.915,.84],[1.62,.966,.73,.947,.794]]
- if(coupe){
+ if(bavarian){
   cab[0]=[-1.04,.881,.72,.836,.858]
   cab[1]=[-.85,.993,.69,.854,.872]
   cab[2]=[-.46,1.176,.665,.857,.884]
@@ -98,6 +106,16 @@ export function carModel(id){
   cab[7]=[.866,1.241,.682,.918,.862]
   cab[8]=[1.19,1.082,.711,.92,.834]
   cab[9]=[1.46,.988,.737,.939,.806]
+  if(sedan){
+   cab[0]=[-1.16,.855,.72,.82,.856]
+   cab[3]=[-.371,1.272,.667,.854,.877]
+   cab[4]=[-.22,1.29,.664,.86,.875]
+   cab[5]=[-.12,1.297,.668,.865,.865]
+   cab[6]=[.765,1.29,.668,.88,.875]
+   cab[7]=[.978,1.238,.689,.912,.862]
+   cab[8]=[1.31,1.084,.718,.939,.842]
+   cab[9]=[1.59,.97,.746,.951,.798]
+  }
  }
  for(const side of [-1,1]){
   const glassRows=[],sideRows=[],rails=[]
@@ -110,7 +128,7 @@ export function carModel(id){
   strip(body,glassRows.slice(0,5),glass);strip(body,glassRows.slice(4,7),id===1?paint:carbon);strip(body,glassRows.slice(6),glass)
   strip(body,rails,paint);strip(body,sideRows.slice(0,8),glass);strip(body,sideRows.slice(7),paint)
   line(carbon,.016,sideRows.slice(0,9).map(r=>r[2]))
-  line(carbon,.022,[sideRows[5][0],sideRows[5][2]])
+  line(carbon,sedan?.042:.022,[sideRows[5][0],sideRows[5][2]])
   line(paint,.029,[sideRows[7][0],sideRows[8][1],sideRows[9][2]])
   if(id===1)for(let i=0;i<6;i++)box(carbon,side*.34,1.29-i*.05,.813+i*.124,.69,.03,.076).rotation.x=.36
  }
@@ -123,7 +141,7 @@ export function carModel(id){
   }),paint)
   box(carbon,0,.141,z-.029*sign,1.922,.096,.305,.035)
  }
- if(coupe){
+ if(bavarian){
   // Two satin grille surrounds, vertical vanes, and split running lights.
   for(const side of [-1,1]){
    const x=side*.209
@@ -140,7 +158,10 @@ export function carModel(id){
    line(paint,.013,[[side*.268,.75,-2.24],[side*.31,.839,-1.86],[side*.4,.86,-1.21]])
    box(red,side*.601,.746,2.364,.65,.157,.101,.039)
    box(trim,side*.606,.743,2.402,.59,.114,.052,.021)
-   for(let j=0;j<2;j++){
+   if(sedan){
+    line(led,.019,[[side*.336,.789,2.433],[side*.648,.78,2.435],[side*.883,.783,2.432],[side*.828,.695,2.433],[side*.527,.695,2.433]])
+    box(led,side*.753,.736,2.434,.174,.014,.017)
+   }else for(let j=0;j<2;j++){
     const h=.793-.04*j
     line(led,.014,[[side*.306,h-.033,2.434],[side*.497,h-.027,2.435],[side*.643,h+.009,2.435],[side*.865,h,2.435],[side*.9,h-.044,2.416]])
    }
@@ -151,7 +172,7 @@ export function carModel(id){
   mesh(body,new T.CircleGeometry(.037,36),carbon,0,.751,2.382)
   for(let k=0;k<3;k++)box(new T.MeshBasicMaterial({color:[0x4ec2ff,0x3547c0,0xfa1b35][k]}),.477+.032*k,.625,2.37,.026,.052,.012,.002).rotation.z=-.32
   box(dark,0,.498,2.371,.55,.159,.017,.007)
-  box(carbon,0,1.413,.646,.083,.082,.218,.035).rotation.x=.32
+  box(carbon,0,sedan?1.461:1.38,sedan?.78:.646,.083,.082,.218,.035).rotation.x=.32
  }else{
  box(trim,0,.328,-2.397,1.26,.261,.09)
  for(const side of [-1,1]){
@@ -170,7 +191,7 @@ export function carModel(id){
  for(let i=-3;i<=3;i++)box(dark,i*.166,.188,2.404,.025,.155,.21,.006).rotation.x=.23
  for(const side of [-1,1]){
   const x=side*.641
-  if(coupe){
+  if(bavarian){
    box(dark,side*.656,.362,2.405,.426,.186,.063,.031)
   }else if(id===1){
    for(let j=0;j<2;j++)mesh(body,new T.TorusGeometry(.072,.017,8,32),led,side*(.54+.204*j),.725,2.431)
@@ -192,14 +213,14 @@ export function carModel(id){
  }
  const plate=canvas(512,148,(g,w,h)=>{
   g.fillStyle='#13141b';g.fillRect(0,0,w,h);g.strokeStyle='#b3b6bf';g.lineWidth=7;g.strokeRect(4,4,504,140)
-  g.fillStyle='white';g.font='bold 104px Arial';g.textAlign='center';g.fillText(coupe?'S4  510':'APEX',256,112)
+  g.fillStyle='white';g.font='bold 104px Arial';g.textAlign='center';g.fillText(sedan?'F90  M5':bavarian?'G82  M4':'APEX',256,112)
   g.fillStyle='#d2fc45';g.fillRect(29,36,9,76);g.fillRect(46,36,9,76)
  })
  mesh(body,new T.PlaneGeometry(.484,.141),new T.MeshBasicMaterial({map:plate}),0,.498,2.386)
  const badge=canvas(512,80,g=>{g.fillStyle='white';g.textAlign='center';g.font='bold 52px Arial';g.fillText(spec.name.split(' ')[0].split('').join('  '),256,60)})
- if(!coupe)mesh(body,new T.PlaneGeometry(.516,.08),new T.MeshBasicMaterial({map:badge,transparent:true}),0,.706,2.434)
+ if(!bavarian)mesh(body,new T.PlaneGeometry(.516,.08),new T.MeshBasicMaterial({map:badge,transparent:true}),0,.706,2.434)
  box(carbon,0,.967,2.228,1.876,.055,.174,.023).rotation.x=-.13
- if(id!==1&&!coupe){
+ if(id!==1&&!bavarian){
   let wing=id===0?1.173:1.325
   for(const side of [-1,1]){
    box(dark,side*.54,(wing+.952)/2,2.081,.043,wing-.93,.11).rotation.x=.32
@@ -220,14 +241,14 @@ export function carModel(id){
  batch(body);body.traverse(k=>{if(k.isMesh)k.castShadow=true})
  for(const side of [-1,1])for(const z of [-axle,axle]){
   const hub=new T.Group(),rim=new T.Group();hub.add(rim);root.add(hub);hub.position.set(side*(.873+wide),.36,z)
-  wheels.push({hub,rim,front:z<0})
+  wheels.push({hub,rim,index:(z<0?0:2)+(side>0?1:0)})
   const cylinder=(m,r,d,x)=>{const geo=new T.CylinderGeometry(r,r,d,48);mesh(rim,geo,m,x*side,0,0).rotation.z=Math.PI/2}
   const ring=(m,r,t,x)=>{mesh(rim,new T.TorusGeometry(r,t,8,48),m,x*side,0,0).rotation.y=Math.PI/2}
   cylinder(rubber,.359,.255,0);ring(rubber,.315,.046,.104)
   cylinder(trim,.289,.017,.139);ring(steel,.273,.01,.151)
   cylinder(dark,.213,.018,.15);ring(steel,.18,.006,.16)
   box(red,side*.167,.042,.162,.028,.178,.074,.012,hub)
-  if(coupe){
+  if(bavarian&&!sedan){
    for(let i=0;i<5;i++)for(let sideArm of [-1,1]){
     const a=i*Math.PI*.4+sideArm*.139
     box(steel,side*.19,.156*Math.cos(a),.156*Math.sin(a),.039,.238,.031,.005,rim).rotation.x=a+sideArm*.209
@@ -236,7 +257,7 @@ export function carModel(id){
    ring(dark,.25,.012,.187)
   }else for(let i=0;i<10;i++){
    let a=i*Math.PI/5
-   box(id===2?steel:dark,side*.188,.153*Math.cos(a),.153*Math.sin(a),.041,.245,.027,.007,rim).rotation.x=a+side*.157
+   box(id===2||sedan?steel:dark,side*.188,.153*Math.cos(a),.153*Math.sin(a),.041,.245,.027,.007,rim).rotation.x=a+side*.157
    box(steel,side*.211,.164*Math.cos(a),.164*Math.sin(a),.005,.218,.006,0,rim).rotation.x=a+side*.157
   }
   cylinder(dark,.072,.054,.196);cylinder(steel,.036,.014,.227)
@@ -257,5 +278,6 @@ export function carModel(id){
  }
  const shadow=mesh(root,new T.PlaneGeometry(2.86,5.57),new T.MeshBasicMaterial({map:shade,transparent:true,opacity:.89,depthWrite:false}),0,.023,0)
  shadow.rotation.x=-Math.PI/2
+ if(bavarian)root.scale.set(sedan?.929:.918,1,spec.wheelbase/(2*axle))
  return {root,body,wheels,led,paint,flare}
 }

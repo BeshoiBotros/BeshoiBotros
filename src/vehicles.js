@@ -1,0 +1,69 @@
+// SI units. PS is metric horsepower. See PHYSICS.md for data and estimates.
+const base={
+  wheelbase:2.76,track:[1.61,1.6],front:.52,cg:.515,inertiaRadius:1.27,
+  tyreRadius:.334,turning:11.9,cdA:.76,final:3.154,redline:7400,cylinders:6,
+  muX:1.22,muY:1.12,efficiency:.90,top:250,
+  gears:[3.478,5,3.2,2.143,1.72,1.313,1,.823,.64]
+}
+export const specs=[
+ {name:'KAIRO GT',power:485,weight:1430,drive:'RWD',color:0xff2607,torque:598,band:[3000,5700],front:.51,muX:1.19},
+ {name:'STRADA V8',power:590,weight:1580,drive:'RWD',color:0xffad08,torque:715,band:[2400,5600],cylinders:8,front:.54,muX:1.17,muY:1.07},
+ {name:'NEBULA RS',power:420,weight:1310,drive:'AWD',color:0x287eff,torque:532,band:[2700,5500],front:.56,muX:1.12,muY:1.1},
+ {name:'M4 COMPETITION',model:'G82',power:510,weight:1725,drive:'RWD',color:0xdfe8fa,torque:650,band:[2750,5500],
+  wheelbase:2.857,track:[1.617,1.605],front:.528,cg:.51,inertiaRadius:1.295,turning:12.2,cdA:.34*2.29,
+  tyreRadius:.333,redline:7200,muX:1.4,muY:1.13},
+ {name:'M5 COMPETITION',model:'F90',power:625,weight:1895,drive:'AWD',color:0x1e57ad,torque:750,band:[1800,5860],
+  wheelbase:2.982,track:[1.625,1.594],front:.543,cg:.54,inertiaRadius:1.39,turning:12.6,cdA:.77,
+  tyreRadius:.346,redline:7200,cylinders:8,efficiency:.835,muX:1.205,muY:1.09}
+].map(profile=>{
+ const s={...base,...profile}
+ s.mass=s.weight+75
+ s.inertia=s.mass*s.inertiaRadius**2
+ const turnRadius=Math.sqrt((s.turning/2-.135)**2-s.wheelbase**2)-s.track[0]/2
+ s.lock=Math.atan(s.wheelbase/turnRadius)
+ return s
+})
+export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+export const approach=(a,b,step)=>a+clamp(b-a,-step,step)
+
+export function torqueAt(s,rpm){
+ const [start,end]=s.band
+ const fill=.49+.51*clamp((rpm-800)/(start-800),0,1)
+ const drop=1-.13*clamp((rpm-Math.max(end,6300))/(s.redline-6300),0,1)**2
+ return Math.min(s.torque*fill,s.power*735.499*30/(Math.PI*Math.max(800,rpm)))*drop
+}
+
+export function transmission(c,v,dt){
+ const s=c.spec,reverse=c.reverse
+ const rear=(c.tyres[2].spin+c.tyres[3].spin)/2
+ const front=(c.tyres[0].spin+c.tyres[1].spin)/2
+ const shaft=Math.abs(rear*(1-c.split)+front*c.split)
+ const roadRPM=Math.abs(v)/s.tyreRadius*s.final*30/Math.PI
+ const rpmPerRatio=shaft*s.final*30/Math.PI
+ let gear=reverse?-1:Math.max(c.gear,1)
+ c.shift=Math.max(0,c.shift-dt)
+ c.shiftLock=Math.max(0,c.shiftLock-dt)
+ if(gear>0&&c.shiftLock===0){
+  const up=2550+(s.redline-2760)*c.throttle
+  const down=1210+2050*c.throttle
+  if(c.throttle>.08&&gear<8&&Math.min(roadRPM*1.105,rpmPerRatio)*s.gears[gear]>up)gear++
+  else if(gear>1&&roadRPM*s.gears[gear]<down&&roadRPM*s.gears[gear-1]<up*.93)gear--
+ }
+ if(gear!==c.gear){
+  c.shift=gear*c.gear>0?.108:0
+  c.shiftLock=.28
+  c.gear=gear
+ }
+ const ratio=s.gears[gear<0?0:gear]
+ const coupled=ratio*rpmPerRatio
+ const launch=850+Math.min(1,c.throttle*1.6)*(gear===1?2150:950)
+ const rpm=clamp(Math.max(launch,coupled),850,s.redline+80)
+ c.rpm+=(rpm-c.rpm)*(1-Math.exp(-dt*22))
+ const cut=1-.59*Math.sin(c.shift/.108*Math.PI)
+ const limiter=clamp((s.redline+150-coupled)/260,0,1)*clamp(((reverse?46:s.top)-Math.abs(v)*3.6)/3,0,1)
+ // Launch torque management on the heavier AWD saloon.
+ const launchMap=s.model==='F90'&&gear===1?.7+.30*clamp(Math.abs(v)/14,0,1):1
+ const engine=torqueAt(s,c.rpm)*c.throttle*cut*limiter*launchMap
+ const coast=(1-c.throttle)*clamp((coupled-1050)/1050,0,1)*(12+c.rpm*.005)
+ return (engine-coast)*ratio*s.final*s.efficiency*(reverse?-1:1)
+}
