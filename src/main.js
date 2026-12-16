@@ -1,0 +1,177 @@
+import * as T from 'three'
+import {RGBELoader} from 'three/addons/loaders/RGBELoader.js'
+import {world} from './world.js'
+import {carModel,V} from './car.js'
+import {reset,specs,step,angle} from './physics.js'
+import {track,ds,wrap} from './road.js'
+import {AudioBus,skidEffects} from './effects.js'
+import {$,icon,hud} from './ui.js'
+import './style.css'
+
+async function setup(){
+ const renderer=new T.WebGLRenderer({canvas:$('game'),antialias:true,powerPreference:'high-performance'})
+ renderer.toneMapping=T.ACESFilmicToneMapping
+ renderer.toneMappingExposure=1.05
+ renderer.shadowMap.enabled=true
+ renderer.shadowMap.type=T.PCFSoftShadowMap
+ const gl=renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info')
+ const soft=debug&&/swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+ const camera=new T.PerspectiveCamera(36,innerWidth/innerHeight,.07,4200),scene=new T.Scene()
+ const textures=new T.TextureLoader(),base=import.meta.env.BASE_URL
+ const maps=await Promise.all([new RGBELoader().loadAsync(base+'sky.hdr'),...['asphalt_02','normal','cliff_side','coast_land_rocks_01'].map(name=>textures.loadAsync(base+name+'.jpg'))].map(async p=>{
+  const t=await p;$('progress').value++;return t
+ }))
+ const place=world(scene,maps)
+ if(soft||innerWidth<800){
+  scene.traverse(o=>{if(o.isDirectionalLight)o.shadow.mapSize.set(1024,1024)
+   if(o.isInstancedMesh&&o.material.alphaTest)o.castShadow=false})
+ }
+ const effects=skidEffects(scene),audio=new AudioBus()
+ const models=[],c=reset(),pressed=new Set(),touch=new Map()
+ let selected=0,car,playing=false,paused=false,mode=0,yaw=0,dirty=true,last=0,clock=0,acc=0,quality=1,frames=0,frameSum=0
+ const keys=key=>pressed.has(key)||Array.from(touch.values()).includes(key)
+ function resize(){
+  const cap=soft&&playing?700:1820*quality
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,cap/innerWidth,cap*.77/innerHeight))
+  renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight
+  dirty=true
+ }
+ function select(n){
+  selected=(n+specs.length)%specs.length
+  if(car)scene.remove(car.root)
+  car=models[selected]??=carModel(selected)
+  scene.add(car.root);reset(c,specs[selected]);yaw=c.yaw
+  $('model').textContent=c.spec.name
+  $('spec').textContent=c.spec.power+' HP  ·  '+c.spec.drive+'  ·  '+c.spec.weight+' KG'
+  $('pips').innerHTML=specs.map((_,i)=>'<b class="'+(selected===i?'active':'')+'"></b>').join('')
+  dirty=true
+ }
+ function clearInput(){
+  pressed.clear();touch.clear()
+  document.querySelectorAll('.down').forEach(b=>b.classList.remove('down'))
+ }
+ function start(){
+  playing=true;paused=false;document.body.dataset.state='drive'
+  clearInput();resize();audio.play();last=performance.now();acc=0
+ }
+ function panel(){
+  clearInput();paused=true
+  $('heading').textContent=playing?'توقّف مؤقت':'طريقة التحكم'
+  $('resume').textContent=playing?'استئناف':'حسنًا'
+  $('panel').showModal();audio.update(c,false,false)
+ }
+ function close(){
+  $('panel').close();paused=false;last=performance.now();clearInput()
+ }
+ function recover(){
+  const {index,points,distance,elapsed,laps,lastLap}=c
+  reset(c,c.spec,index);Object.assign(c,{points,distance,elapsed,laps,lastLap});yaw=c.yaw
+  effects(c,0,true)
+ }
+ function switchAudio(){
+  audio.enabled=!audio.enabled;icon($('sound').firstChild,audio.enabled?'sound':'mute')
+  if(playing&&audio.enabled)audio.play()
+  audio.update(c,false,playing&&!paused)
+ }
+ async function fullscreen(){
+  try{
+   if(document.fullscreenElement)await document.exitFullscreen()
+   else await document.documentElement.requestFullscreen()
+  }catch{$('full').hidden=true;$('full').style.display='none'}
+ }
+ if(!document.fullscreenEnabled)$('full').style.display='none'
+ $('start').onclick=start;$('next').onclick=()=>select(selected+1);$('prev').onclick=()=>select(selected-1)
+ $('help').onclick=$('pause').onclick=panel
+ $('resume').onclick=close
+ $('exit').onclick=()=>{
+  close();playing=false;document.body.dataset.state='menu'
+  effects(c,0,true);select(selected);resize()
+ }
+ $('sound').onclick=switchAudio;$('full').onclick=fullscreen
+ $('reset').onclick=recover;$('cam').onclick=()=>{mode=(mode+1)%3}
+ window.addEventListener('keydown',e=>{
+  if(e.repeat)return
+  const k=e.code
+  if(paused){
+   if(k==='Escape'){e.preventDefault();close()}
+   return
+  }
+  if(k==='KeyM')switchAudio()
+  if(k==='KeyF')fullscreen()
+  if(k==='Escape'){e.preventDefault();panel();return}
+  if(!playing){
+   if(k==='ArrowRight'||k==='KeyD')select(selected+1)
+   if(k==='ArrowLeft'||k==='KeyA')select(selected-1)
+   if(k==='Enter'&&document.activeElement.tagName!=='BUTTON'||k==='KeyW'||k==='ArrowUp'){e.preventDefault();start()}
+  }else{
+   if(k==='Space')e.preventDefault()
+   if(k==='KeyR')recover()
+   if(k==='KeyC')$('cam').click()
+  }
+  pressed.add(k)
+ })
+ window.addEventListener('keyup',e=>pressed.delete(e.code))
+ window.addEventListener('blur',()=>{if(playing&&!paused)panel();clearInput()})
+ $('panel').oncancel=e=>{e.preventDefault();close()}
+ document.querySelectorAll('[data-key]').forEach(b=>{
+  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);touch.set(e.pointerId,b.dataset.key);b.classList.add('down')}
+  b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{touch.delete(e.pointerId);b.classList.remove('down')}
+ })
+ function draw(dt,u){
+  const p=V(c.x,c.y,c.z),road=track[c.index]
+  const grade=(track[wrap(c.index+1)].y-track[wrap(c.index-1)].y)/(2*ds)
+  place(p,clock)
+  car.root.position.copy(p)
+  car.root.quaternion.setFromUnitVectors(V(0,1,0),V(-road.rz*grade,1,road.rx*grade).normalize())
+  car.root.rotateY(-c.yaw)
+  car.body.rotation.set(c.pitch,0,c.roll)
+  for(const {hub,rim,front} of car.wheels){
+   hub.rotation.y=front?-c.steer*(.1+.43/(1+c.speed*.16)):0
+   rim.rotation.x-=dt*c.speed/.36*(c.gear<0?-1:1)
+  }
+  car.flare.opacity=u.brake||u.hand?.99:.46
+  const aspect=camera.aspect,portrait=aspect<1
+  if(!playing){
+   const dist=Math.max(1,(portrait?.985:1.59)/aspect)
+   const eye=V(-4.65,1.49,6.61).multiplyScalar(dist)
+   camera.position.copy(p).add(eye)
+   camera.lookAt(p.clone().add(portrait?V(0,.95,0):V(-.86,.986,-.65)))
+   camera.fov=36
+  }else{
+   yaw=angle(yaw+angle(c.yaw+c.slip*.58-yaw)*(1-Math.exp(-dt*8)))
+   const forward=V(Math.sin(yaw),0,-Math.cos(yaw)),back=mode===0?6.44:mode===1?9.03:-.77
+   const dy=grade*Math.cos(road.yaw-yaw)
+   const shake=c.crash*(Math.random()-.5)*.22
+   camera.position.copy(p).addScaledVector(forward,-back)
+   camera.position.y+=(mode===0?2.21:mode===1?3.66:1.24)-back*dy+shake
+   const target=p.clone().addScaledVector(forward,mode===2?13:5.3)
+   target.y+=(mode===0?.78:mode===1?.46:.88)+dy*(mode===2?13:5.3)
+   camera.lookAt(target)
+   camera.rotateZ(-c.roll*.46)
+   camera.fov=(mode===0?56:mode===1?58:69)+Math.min(10,c.speed*.23)+(portrait?16:0)
+  }
+  camera.updateProjectionMatrix();renderer.render(scene,camera)
+ }
+ function loop(time){
+  requestAnimationFrame(loop)
+  let dt=Math.min(.1,Math.max(0,time-last)/1000);last=time
+  if(paused||!playing&&!dirty)return
+  const u={steer:Number(keys('KeyD')||keys('ArrowRight'))-Number(keys('KeyA')||keys('ArrowLeft')),gas:keys('KeyW')||keys('ArrowUp'),brake:keys('KeyS')||keys('ArrowDown'),hand:keys('Space')}
+  if(playing){
+   acc+=dt;clock+=dt
+   while(acc>=1/120){step(c,u,1/120);acc-=1/120}
+   effects(c,dt);audio.update(c,u.gas,true);hud(c)
+   frameSum+=dt
+   if(++frames===90){
+    if(frameSum>3.1&&quality>.62){quality-=.15;resize()}
+    frames=frameSum=0
+   }
+  }
+  draw(dt,u);dirty=false
+  $('progress').value=6;$('load').hidden=true
+ }
+ window.addEventListener('resize',resize);resize();select(0);requestAnimationFrame(loop)
+}
+setup().catch(e=>{
+ console.error(e);$('status').textContent='تعذّر التشغيل. تأكد من دعم WebGL 2 واتصال الشبكة، ثم أعد تحميل الصفحة.'
+})

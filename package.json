@@ -1,0 +1,1 @@
+{"name":"apex-drift","type":"module","private":true,"scripts":{"dev":"vite","build":"vite build --base=./","test":"node --test"},"dependencies":{"@fontsource/barlow-condensed":"^5.3.1","@fontsource/cairo":"^5.3.1","@fontsource/chakra-petch":"^5.3.1","three":"^0.174.0"},"devDependencies":{"vite":"^6.4.3"}}
