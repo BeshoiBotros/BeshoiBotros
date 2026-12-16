@@ -68,7 +68,11 @@ export function hud(c){
  $('best').textContent='BEST  '+best.toLocaleString('en-US')
  $('timer').textContent=(c.map==='coast'?'LAP '+(c.laps+1):c.map==='city'?'CITY':'PARK')+'  /  '+fmt(c.elapsed)
  $('speed').textContent=Math.round(c.speed*3.6).toString().padStart(3,'0')
- $('gear').textContent=c.gear<0?'R':c.gear
+ $('gear').textContent=c.gear<0?'R':(c.manual?'M':'D')+c.gear
+ $('gearMode').textContent=c.manual?'يدوي':'أوتوماتيك'
+ $('gearMode').setAttribute('aria-pressed',String(c.manual))
+ const warning=c.gearWarning?(c.gearLimit?'خفّف لأقل من '+c.gearLimit+' كم/س وأعد المحاولة':'خفّف البنزين وأعد المحاولة'):''
+ if($('shiftAlert').textContent!==warning)$('shiftAlert').textContent=warning
  $('rev').firstChild.style.width=Math.min(100,c.rpm/c.spec.redline*100)+'%'
  $('readings').textContent=Math.round(c.rpm/10)*10+' RPM   /   '+(Math.abs(c.lat)/9.81).toFixed(2)+' G'
  $('aids').textContent=c.abs?'ABS':c.esc?'DSC':c.tc?'TC':''

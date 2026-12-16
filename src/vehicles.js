@@ -33,6 +33,23 @@ export function torqueAt(s,rpm){
  return Math.min(s.torque*fill,s.power*735.499*30/(Math.PI*Math.max(800,rpm)))*drop
 }
 
+// Commands arrive on button edges. Apply the latest target once, at the
+// next available physics tick, including when a previous shift is finishing.
+export function shiftGear(c,command){
+ if(command==='toggle'){
+  c.manual=!(c.manual||c.requestedGear)
+  c.requestedGear=0
+  c.gearWarning=0
+  return
+ }
+ if(c.reverse||c.gear<1)return
+ const current=c.requestedGear||c.gear
+ const target=command==='down'?current-1:command==='up'?current+1:command
+ if(!Number.isInteger(target)||target<1||target>=c.spec.gears.length)return
+ c.requestedGear=target
+ c.gearWarning=0
+}
+
 export function transmission(c,v,dt){
  const s=c.spec,reverse=c.reverse
  const rear=(c.tyres[2].spin+c.tyres[3].spin)/2
@@ -43,7 +60,24 @@ export function transmission(c,v,dt){
  let gear=reverse?-1:Math.max(c.gear,1)
  c.shift=Math.max(0,c.shift-dt)
  c.shiftLock=Math.max(0,c.shiftLock-dt)
- if(gear>0&&c.shiftLock===0){
+ c.gearWarning=Math.max(0,c.gearWarning-dt)
+ if(reverse){
+  c.requestedGear=0
+  c.gearWarning=0
+ }else if(c.requestedGear&&c.shift===0){
+  const target=c.requestedGear
+  c.requestedGear=0
+  // Check both road speed and driveline speed. Locked or spinning tyres
+  // can otherwise make a downshift appear safe. Never retry it later.
+  const maxRPM=s.redline/s.gears[target]
+  if(target<gear&&Math.max(roadRPM,rpmPerRatio)>maxRPM){
+   c.gearLimit=roadRPM>maxRPM?Math.floor(maxRPM*Math.PI*s.tyreRadius*3.6/(30*s.final)):0
+   c.gearWarning=1.8
+  }else{
+   c.manual=true
+   gear=target
+  }
+ }else if(!c.manual&&c.shiftLock===0){
   const up=2550+(s.redline-2760)*c.throttle
   const down=1210+2050*c.throttle
   if(c.throttle>.08&&gear<8&&Math.min(roadRPM*1.105,rpmPerRatio)*s.gears[gear]>up)gear++
@@ -65,5 +99,7 @@ export function transmission(c,v,dt){
  const launchMap=s.model==='F90'&&gear===1?.7+.30*clamp(Math.abs(v)/14,0,1):1
  const engine=torqueAt(s,c.rpm)*c.throttle*cut*limiter*launchMap
  const coast=(1-c.throttle)*clamp((coupled-1050)/1050,0,1)*(12+c.rpm*.005)
- return (engine-coast)*ratio*s.final*s.efficiency*(reverse?-1:1)
+ // Ease the clutch back in during a manual shift as the revs match.
+ const engagement=c.manual?1-(c.shift/.108)**2:1
+ return (engine-coast)*engagement*ratio*s.final*s.efficiency*(reverse?-1:1)
 }

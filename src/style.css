@@ -117,3 +117,21 @@ body[data-map="city"][data-state="drive"] #shade{background:linear-gradient(180d
  #readings{font-size:10px}#gauge{right:2.5vw}
  #mapPanel,#gauge{bottom:calc(5% + clamp(66px,10vw,105px))}
 }
+#gear{width:1.65em}
+#gauge{text-align:right}
+#shifter{display:flex;gap:4px;justify-content:flex-end;margin-top:9px}
+#shifter button{pointer-events:auto;background:#101625d9;min-width:42px;height:39px;border-radius:4px;font:700 20px var(--tech)}
+#shifter #gearMode{font:800 13px Cairo,sans-serif;width:83px}
+#shifter button:hover{color:var(--lime)}
+#shifter button:active,#gearMode[aria-pressed=true]{background:var(--lime);color:#101216}
+#shiftAlert:not(:empty){position:absolute;bottom:100%;right:0;background:#101625eb;border-radius:5px;color:#ffcf68;padding:5px 10px;margin-bottom:6px;white-space:nowrap;font-size:13px}
+dialog p{margin:.65em 0}
+@media(max-width:380px){
+ #shifter button{min-width:35px}#shifter #gearMode{width:72px;font-size:12px}
+ #map{width:83px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ #shifter{margin-top:5px}
+ #shifter button{height:35px}
+ #shiftAlert:not(:empty){bottom:32%;right:104%;font-size:11px}
+}

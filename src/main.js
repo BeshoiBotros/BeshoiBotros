@@ -4,6 +4,7 @@ import {district} from './district.js'
 import {maps as venues,respawn,junction,LIMIT,HALF_ROAD} from './maps.js'
 import {world} from './world.js'
 import {carModel,V} from './car.js'
+import {shiftGear} from './vehicles.js'
 import {reset,specs,step,angle} from './physics.js'
 import {track,ds,wrap} from './road.js'
 import {AudioBus,skidEffects} from './effects.js'
@@ -47,6 +48,7 @@ async function setup(){
  }
  const models=[],c=reset(),pressed=new Set(),touch=new Map()
  let selected=3,car,playing=false,paused=false,mode=0,yaw=0,dirty=true,last=0,clock=0,acc=0,quality=1,frames=0,frameSum=0
+ let padShifts=0
  const keys=key=>pressed.has(key)||Array.from(touch.values()).includes(key)
  function resize(){
   const cap=soft&&playing?870:2100*quality
@@ -111,6 +113,10 @@ async function setup(){
  function cycleMode(){setMode(modes[(modes.indexOf(c.mode)+1)%modes.length])}
  for(const el of document.querySelectorAll('[data-mode]'))el.onclick=()=>setMode(el.dataset.mode)
  $('stability').onclick=cycleMode
+ for(const button of document.querySelectorAll('[data-shift]')){
+  const command=button.dataset.shift
+  button.onclick=()=>shiftGear(c,Number(command)||command)
+ }
  setMode('road')
  $('start').onclick=start;$('next').onclick=()=>select(selected+1);$('prev').onclick=()=>select(selected-1)
  $('help').onclick=$('pause').onclick=panel
@@ -140,6 +146,10 @@ async function setup(){
   }else{
    if(k==='Space')e.preventDefault()
    if(k==='KeyR')recover()
+   if(k==='KeyQ')shiftGear(c,'down')
+   if(k==='KeyE')shiftGear(c,'up')
+   if(k==='KeyT')shiftGear(c,'toggle')
+   if(/^(Digit|Numpad)[1-8]$/.test(k))shiftGear(c,Number(k.at(-1)))
    if(k==='KeyC')$('cam').click()
   }
   pressed.add(k)
@@ -203,6 +213,11 @@ async function setup(){
   const gas=keys('KeyW')||keys('ArrowUp'),brake=keys('KeyS')||keys('ArrowDown')
   let pad
   try{pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.mapping==='standard')}catch{}
+  const buttons=pad?.buttons
+  const shifts=(buttons?.[4]?.pressed?1:0)|(buttons?.[5]?.pressed?2:0)|(buttons?.[3]?.pressed?4:0)
+  const tapped=shifts&~padShifts
+  padShifts=shifts
+  if(playing&&tapped)shiftGear(c,tapped&4?'toggle':tapped&1?'down':'up')
   const axis=pad?.axes[0]||0
   const analog=Math.sign(axis)*Math.max(0,Math.abs(axis)-.08)/.92
   return {

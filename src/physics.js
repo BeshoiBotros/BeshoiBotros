@@ -7,7 +7,7 @@ export const angle=x=>Math.atan2(Math.sin(x),Math.cos(x))
 export function reset(c={},spec=specs[0],i=0,map='coast'){
  const p=map==='coast'?track[i]:{x:0,y:0,z:maps.find(m=>m.id===map).z,yaw:0}
  return Object.assign(c,{spec,map,mode:c.mode??"road",brakeHold:false,reverse:false,initialized:false,tyres:newTyres(),rack:0,lat:0,split:0,shift:0,shiftLock:0,throttle:0,brake:0,hand:0,driftTime:0,abs:false,tc:false,esc:false,x:p.x,z:p.z,y:p.y,yaw:p.yaw,vx:0,vz:0,omega:0,steer:0,index:i,dist:0,
-   speed:0,slip:0,slide:0,load:0,rpm:950,gear:1,crash:0,roll:0,pitch:0,points:0,chain:0,mult:1,grace:0,
+   speed:0,slip:0,slide:0,load:0,rpm:950,gear:1,manual:c.manual??false,requestedGear:0,gearWarning:0,gearLimit:0,crash:0,roll:0,pitch:0,points:0,chain:0,mult:1,grace:0,
    elapsed:0,distance:0,laps:0,lastLap:0})
 }
 function impact(c,nx,nz,depth){

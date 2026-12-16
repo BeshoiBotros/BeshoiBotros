@@ -31,7 +31,14 @@
  <div id="combo"></div><div id="notice"></div>
  <div id="mapPanel"><canvas id="map" width="390" height="390"></canvas><div id="timer"></div></div>
  <div id="gauge"><div id="telemetry"><button id="stability"></button><span id="aids">ABS</span></div>
- <div><span id="gear">1</span><strong id="speed">000</strong><small>KM/H</small></div><div id="rev"><div></div></div><div id="readings"></div></div>
+ <div><span id="gear">D1</span><strong id="speed">000</strong><small>KM/H</small></div><div id="rev"><div></div></div><div id="readings"></div>
+ <div id="shifter" role="group" aria-label="ناقل الحركة">
+  <button data-shift="down" title="غيار أقل (Q)" aria-label="غيار أقل">−</button>
+  <button data-shift="2" title="اختيار الغيار الثاني (2)" aria-label="الغيار الثاني">2</button>
+  <button data-shift="up" title="غيار أعلى (E)" aria-label="غيار أعلى">+</button>
+  <button data-shift="toggle" id="gearMode" title="تبديل الفتيس بين يدوي وأوتوماتيك (T)">أوتوماتيك</button>
+ </div>
+ <div id="shiftAlert" dir="rtl" role="status"></div></div>
  <div id="touch"><div><button data-key="ArrowLeft"><i data-icon="left"></i></button><button data-key="ArrowRight"><i data-icon="right"></i></button></div>
  <div><button data-key="Space">دريفت</button><button data-key="ArrowDown"><i data-icon="brake"></i></button><button data-key="ArrowUp"><i data-icon="gas"></i></button></div></div>
 </div>
@@ -47,11 +54,14 @@
  <h2 id="heading"></h2>
  <div class="keys">
   <div>تسارع وفرامل <kbd>W / S</kbd></div><div>توجيه <kbd>A / D</kbd></div>
+  <div>غيار أقل <kbd>Q</kbd></div><div>غيار أعلى <kbd>E</kbd></div>
+  <div>اختيار الغيار <kbd>1 – 8</kbd></div><div>يدوي أو أوتوماتيك <kbd>T</kbd></div>
   <div>فرامل اليد <kbd>Space</kbd></div><div>الكاميرا <kbd>C</kbd></div>
   <div>تبديل المساعدة <kbd>V</kbd></div><div>تحكم أخف <kbd>Shift</kbd></div>
   <div>العودة للطريق <kbd>R</kbd></div><div>إيقاف مؤقت <kbd>Esc</kbd></div>
  </div>
- <p>للدريفت اختر «رياضي». خفّف السرعة قبل المنعطف، ثم وجّه واضغط فرامل اليد لوهلة. عدّل البنزين ووجّه عكس الانزلاق حسب الحاجة. اضغط Shift مع زر التحكم لاستجابة أخف. للرجوع اضغط الفرامل مرة أخرى بعد التوقف. مع يد اللعب استخدم العصا اليسرى والزنادين وزر A.</p>
+ <p>خفّف البنزين واضغط 2 لتثبيت الغيار الثاني قبل المنعطف. أي نقلة يدوية تثبّت الغيار حتى تغيّره أو تضغط T. لو دوران المحرك هيزيد عن الحد، خفّف السرعة وحاول تاني. للرجوع اضغط الفرامل مرة أخرى بعد التوقف.</p>
+ <p>مع يد اللعب استخدم العصا اليسرى والزنادين، وA لفرامل اليد، وLB لغيار أقل وRB لأعلى وY لتبديل وضع الفتيس.</p>
  <div class="actions"><button id="resume" class="primary">متابعة</button><button id="exit">السيارة والخريطة</button></div>
 </dialog>
 <div id="load"><h2>APEX <span>DRIFT</span></h2><progress id="progress" max="6" value="0"></progress><div id="status" dir="rtl">جارٍ تجهيز المضمار</div></div>
