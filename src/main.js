@@ -1,3 +1,4 @@
+import {driverPad} from './driver.js'
 import {createCockpit} from './cockpit.js'
 import {highway} from './highway.js'
 import {indicate,honk} from './traffic.js'
@@ -52,6 +53,7 @@ async function setup(){
  const models=[],c=reset(),pressed=new Set(),touch=new Map()
  let selected=3,car,playing=false,paused=false,mode=0,yaw=0,dirty=true,last=0,clock=0,acc=0,quality=1,frames=0,frameSum=0
  let padShifts=0,cockpit
+ const stick=driverPad($('game'),$('driverPad'),()=>playing&&!paused)
  const keys=key=>pressed.has(key)||Array.from(touch.values()).includes(key)
  function resize(){
   const cap=soft&&playing?870:2100*quality
@@ -70,7 +72,7 @@ async function setup(){
   dirty=true
  }
  function clearInput(){
-  pressed.clear();touch.clear()
+  pressed.clear();touch.clear();stick.clear()
   document.querySelectorAll('.down').forEach(b=>b.classList.remove('down'))
  }
  function rollingStart(){
@@ -217,6 +219,8 @@ async function setup(){
   car.root.position.copy(p)
   car.root.quaternion.setFromUnitVectors(V(0,1,0),V(-road.rz*grade,1,road.rx*grade).normalize())
   car.root.rotateY(-c.yaw)
+  // Roll about a point inside the chassis rather than the road surface.
+  car.body.position.set(c.roll*.31,0,-c.pitch*.32)
   car.body.rotation.set(c.pitch,0,c.roll)
   for(const {hub,rim,index} of car.wheels){
    const wheel=c.tyres[index]
@@ -238,13 +242,17 @@ async function setup(){
    const forward=V(0,0,-1).applyQuaternion(q)
    const right=V(1,0,0).applyQuaternion(q)
    const up=V(0,1,0).applyQuaternion(q)
-   camera.position.copy(p).addScaledVector(right,-.367-c.roll*.5).addScaledVector(forward,.06)
-    .addScaledVector(up,1.19+c.crash*.021*Math.sin(clock*65))
+   // Seated driver inertia: brake dive brings the eye forward, lateral
+   // acceleration pushes it outwards. Keep the horizon largely stable.
+   const lean=T.MathUtils.clamp(-c.lat*.0032,-.043,.043)
+   const surge=T.MathUtils.clamp(-c.load*.004,-.043,.052)
+   camera.position.copy(p).addScaledVector(right,-.367-c.roll*.68+lean).addScaledVector(forward,.06+surge)
+    .addScaledVector(up,1.19-.367*c.roll+c.crash*.021*Math.sin(clock*65))
    camera.up.copy(up)
-   camera.lookAt(camera.position.clone().add(forward).addScaledVector(up,-.082+c.pitch*.48))
-   camera.rotateZ(-c.roll*.65)
+   camera.lookAt(camera.position.clone().add(forward).addScaledVector(right,T.MathUtils.clamp(c.omega*.07,-.075,.075)).addScaledVector(up,-.082+c.pitch*.61))
+   camera.rotateZ(c.roll*.55)
    camera.up.set(0,1,0)
-   camera.fov=(portrait?82:59)+Math.min(5,c.speed*.077)
+   camera.fov=portrait?84:61
   }else{
    // Follow the path of travel through a drift. The hood view follows the body.
    const chaseTarget=c.yaw+Math.max(-.56,Math.min(.56,c.slip*.62))
@@ -256,6 +264,14 @@ async function setup(){
    camera.position.y+=(mode===0?2.21:mode===1?3.66:1.24)-back*dy+shake
    const target=p.clone().addScaledVector(forward,mode===2?13:5.3)
    target.y+=(mode===0?(portrait?.13:.78):mode===1?.46:.88)+dy*(mode===2?13:5.3)
+   if(mode===2){
+    camera.position.y+=c.pitch*.77
+    target.y+=c.pitch*13
+   }else{
+    const surge=T.MathUtils.clamp(c.load*.018,-.22,.2)
+    camera.position.addScaledVector(forward,-surge)
+    target.y+=c.pitch*2
+   }
    if(c.map==='city'&&mode!==2){
     // Keep chase camera on the street side of the buildings.
     for(let k=0;k<12;k++){
@@ -265,8 +281,8 @@ async function setup(){
     }
    }
    camera.lookAt(target)
-   camera.rotateZ(-c.roll*(mode===2?.69:.21))
-   camera.fov=(mode===0?56:mode===1?58:69)+Math.min(10,c.speed*.23)+(portrait?16:0)
+   camera.rotateZ(c.roll*(mode===2?.84:.17))
+   camera.fov=(mode===0?56:mode===1?58:69)+Math.min(5,c.speed*.12)+(portrait?16:0)
   }
   camera.updateProjectionMatrix()
   if(playing&&mode===3)cockpit(scene,camera,car,c,clock)
@@ -289,12 +305,13 @@ async function setup(){
   if(playing&&(tapped&16))indicate(c,1)
   if(playing&&(tapped&32))honk(c)
   if(playing&&(tapped&7))shiftGear(c,tapped&4?'toggle':tapped&1?'down':'up')
+  const axes=stick.read()
   const axis=pad?.axes[0]||0
   const analog=Math.sign(axis)*Math.max(0,Math.abs(axis)-.08)/.92
   return {
-   steer:steer*(partial?.56:1)||analog,
-   gas:gas?(partial?.43:1):pad?.buttons[7]?.value||0,
-   brake:brake?(partial?.42:1):pad?.buttons[6]?.value||0,
+   steer:steer*(partial?.56:1)||axes?.steer||analog,
+   gas:gas?(partial?.43:1):axes?.gas||pad?.buttons[7]?.value||0,
+   brake:brake?(partial?.42:1):axes?.brake||pad?.buttons[6]?.value||0,
    hand:keys('Space')||pad?.buttons[0]?.pressed
   }
  }
@@ -307,7 +324,7 @@ async function setup(){
   if(playing){
    acc+=dt;clock+=dt
    while(acc>=1/120){step(c,u,1/120);acc-=1/120}
-   effects(c,dt);audio.update(c,c.throttle,true);hud(c)
+   effects(c,dt);audio.update(c,c.throttle,true,mode===3);hud(c)
    frameSum+=dt
    if(++frames===90){
     if(frameSum>3.1&&quality>.62){quality-=.15;resize()}

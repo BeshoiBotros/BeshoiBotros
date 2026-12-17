@@ -114,8 +114,8 @@ export function commuters(scene,soft){
    vehicle(d.id,d.x,d.z,-Math.atan2(d.vx,Math.max(9,d.v)),d.braking,t.time%.68<.37?d.signal:0)
   }
   // Opposing traffic is physically separated by the concrete median.
-  for(let i=0;i<22;i++){
-   const z=i*137.7+t.time*(22+i%9)
+  for(let i=0;i<17;i++){
+   const z=i*167.7+t.time*(22+i%9)
    vehicle(i+7,-11.2-(i%3)*4,z-900*Math.round((z-p.z)/900),Math.PI,false,0)
   }
   for(const group of all)group.instanceMatrix.needsUpdate=true

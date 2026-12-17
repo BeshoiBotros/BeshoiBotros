@@ -1,5 +1,8 @@
 // SI units. PS is metric horsepower. See PHYSICS.md for data and estimates.
+// Estimated chassis response. Roll and pitch gradients in rad/(m/s²),
+// natural frequencies in Hz and tyre relaxation lengths in metres.
 const base={
+  rollGain:.0052,pitchGain:.0036,rollHz:1.96,pitchHz:1.73,damping:.69,relax:.33,steeringRatio:14,
   wheelbase:2.76,track:[1.61,1.6],front:.52,cg:.515,inertiaRadius:1.27,
   tyreRadius:.334,turning:11.9,cdA:.76,final:3.154,redline:7400,cylinders:6,
   muX:1.22,muY:1.12,efficiency:.90,top:250,
@@ -10,13 +13,16 @@ export const specs=[
  {name:'STRADA V8',power:590,weight:1580,drive:'RWD',color:0xffad08,torque:715,band:[2400,5600],cylinders:8,front:.54,muX:1.17,muY:1.07},
  {name:'NEBULA RS',power:420,weight:1310,drive:'AWD',color:0x287eff,torque:532,band:[2700,5500],front:.56,muX:1.12,muY:1.1},
  {name:'M4 COMPETITION',model:'G82',size:[4.794,1.887,1.393],power:510,weight:1725,drive:'RWD',color:0xdfe8fa,torque:650,band:[2750,5500],
+  rollGain:.0044,pitchGain:.0032,rollHz:2.23,pitchHz:1.93,relax:.31,steeringRatio:14.6,
   wheelbase:2.857,track:[1.617,1.605],front:.528,cg:.51,inertiaRadius:1.295,turning:12.2,cdA:.34*2.29,
   tyreRadius:.333,redline:7200,muX:1.4,muY:1.13},
  {name:'M5 COMPETITION',model:'F90',size:[4.983,1.903,1.469],power:625,weight:1895,drive:'AWD',color:0x1e57ad,torque:750,band:[1800,5860],
+  rollGain:.005,pitchGain:.0037,rollHz:1.94,pitchHz:1.72,relax:.34,steeringRatio:14.3,
   wheelbase:2.982,track:[1.625,1.594],front:.543,cg:.54,inertiaRadius:1.39,turning:12.6,cdA:.77,
   tyreRadius:.346,redline:7200,cylinders:8,efficiency:.835,muX:1.205,muY:1.09},
  {name:'HELLCAT REDEYE',model:'SRT',make:'Dodge',size:[5.017,1.989,1.461],power:797*745.699872/735.499,hp:797,
   drive:'RWD',color:0xc60a11,weight:2048,torque:959,band:[4500,4500],redline:6500,cylinders:8,
+  rollGain:.0059,pitchGain:.0041,rollHz:1.79,pitchHz:1.59,damping:.64,relax:.36,steeringRatio:16,
   wheelbase:2.951,track:[1.666,1.657],front:.567,cg:.538,inertiaRadius:1.401,turning:11.8,cdA:.868,
   tyreRadius:.349,efficiency:.79,muX:1.38,muY:1.065,brakeGrip:1.115,top:326.7,final:2.62,
   gears:[3.30,4.71,3.14,2.10,1.67,1.29,1,.84,.67],

@@ -251,8 +251,12 @@ export function createCockpit(renderer,soft){
   const sy=portrait?sx:1
   root.scale.set(sx,sy,1)
   root.position.set(portrait?width/2-719*sx:0,portrait?295*(1-sy):0,0)
+  // Translate the dash opposite the driver's lateral movement. Braking
+  // moves the driver slightly closer to the instrument cluster.
+  root.position.x+=Math.max(-13,Math.min(13,c.lat*1.15))*sx
+  root.position.y-=Math.max(-9,Math.min(9,c.load*.66))*sy
   column.scale.x=portrait?1:Math.max(.86,Math.min(1.12,sy/sx))
-  wheel.rotation.z=-c.rack*13.7
+  wheel.rotation.z=-c.rack*c.spec.steeringRatio
   const night=c.map==='city'
   key.intensity=night?1.18:3.3;fill.intensity=night?.73:1.62
   key.color.set(night?0x9fc3ff:0xffead7)

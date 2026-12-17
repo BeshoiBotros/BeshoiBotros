@@ -17,9 +17,12 @@ export function newTraffic(){
  const t={seed:461,vehicles:[],time:0,next:0,signal:0,blink:false,until:0,
   horn:0,request:0,recipient:null,reply:'',replyUntil:0,passes:0}
  for(let row=-5;row<=5;row++)for(let lane=0;lane<4;lane++){
+  // Leave one lane open in each group. Stagger the gaps so the
+  // whole route is usable without a permanently empty passing lane.
+  if(lane===(row+8)%4)continue
   // Seed the first approaching vehicles within the rear and side mirrors.
-  let z=row===0?[-36,-64,-22,-47][lane]:-row*98-12-rng(t)*36
-  if(row===-1)z=[18,34,12,23][lane]
+  let z=row===0?[-43,-64,-31,-51][lane]:-row*98-12-rng(t)*36
+  if(row===-1)z=[24,39,17,32][lane]
   t.vehicles.push(driver(t,t.vehicles.length,lane,z))
  }
  return t
@@ -71,7 +74,7 @@ function decide(t,c){
   const ahead=c.z-d.z
   const leave=t.request>0&&d===t.recipient&&ahead>0&&occupies(d,here)
   const merge=intent&&occupies(d,t.to)&&ahead>-65&&ahead<=0
-  let goal=pace[d.target]+d.bias
+  let goal=pace[d.yielding>0?d.lane:d.target]+d.bias
   let leader=Infinity,slow=0
   function follow(gap,v){
    if(gap>0&&gap<leader){leader=gap;slow=v}

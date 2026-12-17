@@ -220,3 +220,7 @@ body[data-camera=inside][data-state=drive] #shade{background:none}
 #rotate .spin{font:22px Arial;color:#d2fc45}
 #rotate:hover #model{color:#d2fc45}
 @media(max-width:480px){#spec{font-size:clamp(8px,2.35vw,10px);letter-spacing:.065em}}
+#driverPad{position:fixed;transform:translate(-50%,-50%);border:1px solid #fff5;border-radius:18%;background:linear-gradient(0deg,#ea3d2520,transparent 40% 60%,#caff351a);pointer-events:none}
+#driverPad:before,#driverPad:after{content:'';position:absolute;top:50%;left:50%;background:#fffa;transform:translate(-50%,-50%);width:1px;height:88%}
+#driverPad:after{width:88%;height:1px}
+#driverPad span{position:absolute;left:50%;top:50%;width:19px;height:19px;border:2px solid var(--pedal);border-radius:50%;background:#111927c4;box-shadow:0 0 8px #1119;transform:translate(-50%,-50%) translate(var(--x),var(--y));z-index:1}
