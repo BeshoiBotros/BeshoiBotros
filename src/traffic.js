@@ -17,7 +17,9 @@ export function newTraffic(){
  const t={seed:461,vehicles:[],time:0,next:0,signal:0,blink:false,until:0,
   horn:0,request:0,reply:'',replyUntil:0,passes:0}
  for(let row=-5;row<=5;row++)for(let lane=0;lane<4;lane++){
-  const z=row===0?[-36,-64,-22,-47][lane]:-row*98-12-rng(t)*36
+  // Seed the first approaching vehicles within the rear and side mirrors.
+  let z=row===0?[-36,-64,-22,-47][lane]:-row*98-12-rng(t)*36
+  if(row===-1)z=[18,34,12,23][lane]
   t.vehicles.push(driver(t,t.vehicles.length,lane,z))
  }
  return t
@@ -93,7 +95,7 @@ function decide(t,c){
     const lane=sides.map(s=>d.lane+s).find(l=>safe(t,c,d,l)&&!(merge&&l===t.from))
     if(lane!==undefined){
      d.target=lane;d.signal=Math.sign(lane-d.lane)
-     d.delay=insist?.22:.48
+     d.delay=insist?.14:.29
      if(insist){d.yielding=3;respond(t,'بيفتح لك الطريق')}
     }else if(leave){
      respond(t,'الحارة مشغولة')
@@ -146,8 +148,10 @@ export function advanceTraffic(c,dt,impact){
   d.z-=d.v*dt
   if(d.signal&&d.delay<=0){
    const dx=lanes[d.target]-d.x
-   const desired=d.signal*Math.min(d.yielding>0?2.85:2.12,Math.sqrt(2*4.5*Math.abs(dx)))
-   d.vx=approach(d.vx,desired,dt*4.5)
+   const yielding=d.yielding>0
+   const acceleration=yielding?7.3:5.4
+   const desired=d.signal*Math.min(yielding?3.95:3.1,Math.sqrt(2*acceleration*Math.abs(dx)))
+   d.vx=approach(d.vx,desired,dt*acceleration)
    d.x+=d.vx*dt
    if((lanes[d.target]-d.x)*d.signal<=0){
     d.lane=d.target;d.x=lanes[d.lane];d.vx=0;d.signal=0;d.cooldown=3

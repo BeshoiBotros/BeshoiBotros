@@ -158,6 +158,11 @@ function wetRoad(scene,asphalt,normal,soft){
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
     }`}})
+  // Reuse the wet-road reflection for the mirror passes.
+  const reflect=mirror.onBeforeRender
+  mirror.onBeforeRender=function(renderer,scene,camera,...rest){
+   if(!camera.userData.mirror)reflect.call(this,renderer,scene,camera,...rest)
+  }
   mirror.rotation.x=-PI/2;mirror.material.uniforms.road.value=asphalt
   mirror.material.uniforms.normalTex.value=normal
   scene.add(mirror)

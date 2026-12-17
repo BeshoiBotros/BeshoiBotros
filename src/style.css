@@ -165,3 +165,53 @@ body[data-map="highway"][data-state="menu"] #shade{background:linear-gradient(90
  #roadControls #response{position:static;transform:none;margin-bottom:4px;font-size:12px}
  #roadControls button,#roadControls #horn{width:46px;height:40px;font-size:0;gap:0}
 }
+
+/* Camera and instrumentation are in the cabin. Leave the glass unobstructed. */
+body[data-camera=inside][data-state=drive] #shade{background:none}
+[data-camera=inside] :is(#mapPanel,#rev,#readings,#gauge>div:nth-child(2),#aids){display:none}
+[data-camera=inside] #gauge{bottom:2%;right:1.5vw;transform:none}
+[data-camera=inside] #roadControls{bottom:2%;left:1.5vw;top:auto;transform:none}
+[data-camera=inside] #score{top:2.5%;left:3vw}
+[data-camera=inside] #score strong{font-size:clamp(28px,3.3vw,55px)}
+[data-camera=inside] #best{display:none}
+[data-camera=inside] nav{top:2.5%;right:2vw;gap:.5vw}
+[data-camera=inside] nav button{width:clamp(32px,3.2vw,48px);min-width:0;height:clamp(32px,3.2vw,48px)}
+[data-camera=inside] #notice{top:20%}
+[data-camera=inside] #combo{top:23%;font-size:36px}
+[data-camera=inside] #shifter,[data-camera=inside] #roadControls div{gap:3px}
+[data-camera=inside] #roadControls button{height:39px;width:56px}
+[data-camera=inside] #response:not(:empty){position:static;transform:none}
+@media (pointer:coarse),(max-width:760px){
+ [data-camera=inside] #gauge{bottom:calc(5% + clamp(66px,10vw,105px))}
+ body[data-camera=inside][data-map=highway] #roadControls{bottom:calc(5% + clamp(66px,10vw,105px));left:2%;top:auto;transform:none}
+ [data-camera=inside] #telemetry{position:absolute;bottom:calc(100% - 6px);right:0}
+ [data-camera=inside] #shifter button,[data-camera=inside] #roadControls button{min-width:34px;height:32px;width:38px}
+ [data-camera=inside] #shifter #gearMode{width:60px;font-size:11px}
+ [data-camera=inside] #touch button:not(.down){background:#131724d4;color:#fff}
+ [data-camera=inside] #touch button[data-key="ArrowUp"]:not(.down){background:#ceff36dc;color:#101216}
+}
+@media (orientation:portrait){
+ [data-camera=inside] nav{top:1.6%;right:3vw;gap:4px}
+ [data-camera=inside] #score{top:1.4%}
+ [data-camera=inside] #score small{font-size:9px}
+ [data-camera=inside] #combo{top:26%}
+ [data-camera=inside] #notice{top:22%}
+}
+@media (pointer:coarse),(max-width:760px){
+ [data-camera=inside] #telemetry{position:fixed;top:1.8vh;left:19vw;right:auto;bottom:auto}
+ [data-camera=inside] #stability{font-size:11px;padding:0 6px;height:30px}
+ [data-camera=inside] #response:not(:empty){position:fixed;top:23vh;left:50vw;transform:translateX(-50%);font-size:12px}
+ [data-camera=inside] #shiftAlert:not(:empty){position:fixed;top:30vh;left:50vw;right:auto;bottom:auto;transform:translateX(-50%)}
+ [data-camera=inside] #touch button{height:clamp(48px,15vh,86px);width:clamp(49px,8vw,86px)}
+ [data-camera=inside] #touch{bottom:2vh;padding:0 1.8vw}
+ [data-camera=inside] #gauge,body[data-map=highway][data-camera=inside] #roadControls{bottom:calc(3vh + clamp(48px,15vh,86px))}
+}
+@media (orientation:portrait){
+ [data-camera=inside] #telemetry{position:fixed;left:2vw;top:9vh;right:auto;bottom:auto}
+ [data-camera=inside] #gauge,body[data-map=highway][data-camera=inside] #roadControls{bottom:33.3%}
+ [data-camera=inside] #stability{max-width:18vw;line-height:1.1}
+ [data-camera=inside] #touch button{height:clamp(48px,9vh,80px)}
+ [data-camera=inside] #shifter button,[data-camera=inside] #roadControls button{width:10vw;min-width:28px}
+ [data-camera=inside] #shifter #gearMode{width:16vw;font-size:10px}
+ [data-camera=inside] #roadControls #horn{width:11vw}
+}

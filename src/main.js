@@ -1,3 +1,4 @@
+import {createCockpit} from './cockpit.js'
 import {highway} from './highway.js'
 import {indicate,honk} from './traffic.js'
 import * as T from 'three'
@@ -50,7 +51,7 @@ async function setup(){
  }
  const models=[],c=reset(),pressed=new Set(),touch=new Map()
  let selected=3,car,playing=false,paused=false,mode=0,yaw=0,dirty=true,last=0,clock=0,acc=0,quality=1,frames=0,frameSum=0
- let padShifts=0
+ let padShifts=0,cockpit
  const keys=key=>pressed.has(key)||Array.from(touch.values()).includes(key)
  function resize(){
   const cap=soft&&playing?870:2100*quality
@@ -82,6 +83,7 @@ async function setup(){
  function start(){
   rollingStart()
   playing=true;paused=false;document.body.dataset.state='drive'
+  setCamera(mode)
   clearInput();resize();audio.play();last=performance.now();acc=0
  }
  function panel(){
@@ -142,10 +144,18 @@ async function setup(){
  $('resume').onclick=close
  $('exit').onclick=()=>{
   close();playing=false;document.body.dataset.state='menu'
+  document.body.dataset.camera='outside'
   effects(c,0,true);select(selected);resize()
  }
  $('sound').onclick=switchAudio;$('full').onclick=fullscreen
- $('reset').onclick=recover;$('cam').onclick=()=>{mode=(mode+1)%3}
+ function setCamera(n){
+  mode=n
+  document.body.dataset.camera=mode===3?'inside':'outside'
+  yaw=c.yaw
+  if(mode===3)cockpit??=createCockpit(renderer,soft)
+ }
+ $('reset').onclick=recover
+ $('cam').onclick=()=>setCamera([3,2,0,1][mode])
  window.addEventListener('keydown',e=>{
   if(e.repeat)return
   const k=e.code
@@ -172,6 +182,7 @@ async function setup(){
    if(k==='KeyE')shiftGear(c,'up')
    if(k==='KeyT')shiftGear(c,'toggle')
    if(/^(Digit|Numpad)[1-8]$/.test(k))shiftGear(c,Number(k.at(-1)))
+   if(k==='KeyI')setCamera(mode===3?0:3)
    if(k==='KeyC')$('cam').click()
   }
   pressed.add(k)
@@ -205,6 +216,18 @@ async function setup(){
    camera.position.copy(p).add(eye)
    camera.lookAt(p.clone().add(portrait?V(0,.95,0):V(-.86,.986,-.65)))
    camera.fov=36
+  }else if(mode===3){
+   const q=car.root.quaternion
+   const forward=V(0,0,-1).applyQuaternion(q)
+   const right=V(1,0,0).applyQuaternion(q)
+   const up=V(0,1,0).applyQuaternion(q)
+   camera.position.copy(p).addScaledVector(right,-.367-c.roll*.5).addScaledVector(forward,.06)
+    .addScaledVector(up,1.19+c.crash*.021*Math.sin(clock*65))
+   camera.up.copy(up)
+   camera.lookAt(camera.position.clone().add(forward).addScaledVector(up,-.082+c.pitch*.48))
+   camera.rotateZ(-c.roll*.65)
+   camera.up.set(0,1,0)
+   camera.fov=(portrait?82:59)+Math.min(5,c.speed*.077)
   }else{
    // Follow the path of travel through a drift. The hood view follows the body.
    const chaseTarget=c.yaw+Math.max(-.56,Math.min(.56,c.slip*.62))
@@ -228,7 +251,9 @@ async function setup(){
    camera.rotateZ(-c.roll*(mode===2?.69:.21))
    camera.fov=(mode===0?56:mode===1?58:69)+Math.min(10,c.speed*.23)+(portrait?16:0)
   }
-  camera.updateProjectionMatrix();renderer.render(scene,camera)
+  camera.updateProjectionMatrix()
+  if(playing&&mode===3)cockpit(scene,camera,car,c,clock)
+  else renderer.render(scene,camera)
  }
  function input(){
   const steer=Number(keys('KeyD')||keys('ArrowRight'))-Number(keys('KeyA')||keys('ArrowLeft'))
@@ -239,8 +264,10 @@ async function setup(){
   const buttons=pad?.buttons
   const shifts=(buttons?.[4]?.pressed?1:0)|(buttons?.[5]?.pressed?2:0)|(buttons?.[3]?.pressed?4:0)
   const signals=(buttons?.[14]?.pressed?8:0)|(buttons?.[15]?.pressed?16:0)|(buttons?.[1]?.pressed?32:0)
-  const tapped=(shifts|signals)&~padShifts
-  padShifts=shifts|signals
+  const current=shifts|signals|(buttons?.[2]?.pressed?64:0)
+  const tapped=current&~padShifts
+  padShifts=current
+  if(playing&&(tapped&64))$('cam').click()
   if(playing&&(tapped&8))indicate(c,-1)
   if(playing&&(tapped&16))indicate(c,1)
   if(playing&&(tapped&32))honk(c)

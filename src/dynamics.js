@@ -6,6 +6,12 @@ export function newTyres(){
  return [-1,1,-1,1].map((side,i)=>({side,front:i<2,spin:0,rotation:0,angle:0,load:0,kappa:0,slip:0,fx:0,fy:0,usage:0}))
 }
 
+// At high speed hold a smaller steering angle after the initial turn-in.
+// This reduces excess slip and leaves front tyre grip for the return stroke.
+function roadTrim(c,speed,quick){
+ return 1-quick*clamp(Math.abs(c.lat)/9,0,1)*(c.mode==='road'?.32:.16)*clamp((speed-18)/20,0,1)
+}
+
 function controls(c,u,v,w,dt){
  const speed=Math.hypot(v,w),s=c.spec
  const gas=clamp(Number(u.gas||0),0,1),brake=clamp(Number(u.brake||0),0,1)
@@ -23,15 +29,19 @@ function controls(c,u,v,w,dt){
  else c.driftTime=Math.max(0,c.driftTime-dt)
  const steer=clamp(u.steer||0,-1,1)
  const returning=steer*c.steer<=0||Math.abs(steer)<Math.abs(c.steer)
- c.steer=approach(c.steer,steer,dt*(returning?5.2:2.95))
+ // Shorter input ramp on the highway. Keep the tyre limits and the
+ // physical steering rack, including when changing direction mid-turn.
+ const quick=c.traffic?clamp((speed-5)/10,0,1):0
+ c.steer=approach(c.steer,steer,dt*(returning?5.2+quick*5:2.95+quick*4.55))
  // A gamepad can request partial lock. Shape keyboard strokes and reserve
  // extra steering travel to countersteer beyond the normal cornering range.
  const beta=Math.atan2(w,Math.max(3,Math.abs(v)))
  const rearSlip=Math.atan2(w-s.wheelbase*s.front*c.omega,Math.max(3,Math.abs(v)))
  const scale=Math.min(s.lock,Math.atan(s.wheelbase*G*1.15/(v*v+22))+.068+.085*clamp((7-speed)/4,0,1))
  const counter=c.steer*rearSlip>0?Math.min(.45,Math.abs(rearSlip)*1.14):0
- const shaped=c.steer*(.55+.45*Math.abs(c.steer))
- const user=shaped*(scale+counter)
+ const shaped=c.steer*(1-(.45-.23*quick)*(1-Math.abs(c.steer)))
+ const trim=roadTrim(c,speed,quick)
+ const user=shaped*(scale*trim+counter)
  const stabilizing=c.mode!=='off'&&v>4
  const road=c.mode==='road'
  // Steering assist acts at the rack only. Feed back rear slip, not the
