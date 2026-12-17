@@ -1,91 +1,11 @@
+import {roadside} from './roadside.js'
+import {masonry,sea,horizon,treeMaterial,contactMaterial} from './egypt-materials.js'
 import {commuters} from './commuters.js'
 import * as T from 'three'
-import {canvas,mesh} from './geometry.js'
+import {canvas,mesh,strip} from './geometry.js'
 import {grid} from './atlas.js'
 import {instances} from './world.js'
 
-function masonry(){
- let seed=1223
- const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- const texture=canvas(768,768,(g,w,h)=>{
-  const fill=(col,...r)=>{g.fillStyle=col;g.fillRect(...r)}
-  fill('#e4e0d6',0,0,w,h)
-  for(let y=0;y<h;y+=128)for(let x=0;x<w;x+=128){
-   fill('#30251e30',x,y,128,13)
-   fill('#30251e1a',x+4,y+12,120,16)
-   fill('#555046',x+24,y+25,82,83)
-   fill(['#586169','#2a3036','#454549','#655f56','#849099'][Math.floor(rand()*5)],x+28,y+29,74,75)
-   fill('#bbc4c6',x+63,y+28,3,77)
-   fill('#e9dfce',x+22,y+23,86,5)
-   if(rand()<.56){
-    const shutter=1+Math.floor(rand()*11)
-    for(let n=0;n<shutter;n++)fill('#a29b8a',x+26,y+28+n*6,78,5)
-   }
-   if(rand()<.52){
-    fill('#dcd8d2',x+3,y+87,122,29)
-    for(let k=10;k<120;k+=9)fill('#6d6d68',x+k,y+89,4,23)
-    fill('#40403c',x+3,y+85,122,3)
-   }else{
-    fill('#656059',x+96,y+76,29,23);fill('#eceae8',x+94,y+73,29,23)
-    g.fillStyle='#555';g.beginPath();g.arc(x+106,y+85,9,0,7);g.fill()
-   }
-   fill('#968d81',x,y+122,128,6);fill('#f8f2e6',x,y+115,128,7)
-  }
-  for(let i=0;i<45000;i++)fill('#130b030b',rand()*w,rand()*h,2,rand()*8)
- })
- texture.wrapS=texture.wrapT=T.RepeatWrapping
- return texture
-}
-function palms(){
- const tex=canvas(512,640,g=>{
-  g.translate(255,147)
-  g.fillStyle='#67492c';g.fillRect(-11,0,22,495)
-  for(let i=0;i<85;i++){
-   g.fillStyle=i%2?'#a48155':'#785439';g.fillRect(-12,i*6,19,5)
-  }
-  for(let i=0;i<21;i++){
-   const length=104+Math.sin(i*39)*39+i*4.1
-   g.save();g.rotate((i%2?1:-1)*(.17+.093*i))
-   for(let k=0;k<72;k++){
-    const t=k/72,x=t*t*length*.52,y=-t*length
-    const a=Math.sin(Math.PI*t)*46
-    g.strokeStyle=['#334322','#495629','#6b7330','#445627','#8f883c'][i%5];g.lineWidth=3
-    for(const sign of [-1,1]){
-     g.beginPath();g.moveTo(x,y);g.lineTo(x+sign*a*.68+t*a,y-a*.56+(k%4)*3);g.stroke()
-    }
-   }
-   g.restore()
-  }
- })
- return new T.MeshLambertMaterial({map:tex,side:T.DoubleSide,alphaTest:.44})
-}
-function sea(){
- return new T.ShaderMaterial({side:T.DoubleSide,uniforms:{time:{value:0}},
- vertexShader:`varying vec3 pos;
- void main(){pos=position-cameraPosition;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
- fragmentShader:`varying vec3 pos;
- uniform float time;
- float noise(vec2 p){
-  vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);
-  vec4 r=fract(sin(mod(dot(a,vec2(17.7,13.1))+vec4(0.,17.7,13.1,30.8),6.28318))*1642.2);
-  return mix(mix(r.x,r.y,b.x),mix(r.z,r.w,b.x),b.y);
- }
- void main(){
-  vec2 p=pos.xz+(cameraPosition.xz+vec2(126000.,132000.));
-  float t=time*.63;
-  vec3 v=-pos; float d=length(v);v/=d;
-  float crest=noise(p*vec2(.88,2.8)+vec2(t,-t))+.56*noise(p*vec2(1.2,3.7)-t);
-  float a=sin(p.x*.64+p.y*1.4+t+crest)*.16;
-  vec3 n=normalize(vec3(.2*crest-.16,1.,a+(.76-crest)*.39));
-  float f=pow(1.-abs(dot(v,n)),4.);
-  vec3 col=mix(vec3(.012,.145,.179),vec3(.114,.297,.464),f);
-  col+=pow(max(0.,dot(reflect(-v,n),normalize(vec3(.46,.39,.81)))),110.)*1.75;
-  col+=smoothstep(1.38,1.56,crest)*.49;
-  gl_FragColor=vec4(mix(col,vec3(.63,.73,.82),smoothstep(185.,570.,d)),1.);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
- }`})
-}
 function promenade(scene,atlas,materials){
  const stone=new T.MeshStandardMaterial({color:0xd7c6a5,roughness:.87})
  const trim=new T.MeshStandardMaterial({color:0x374348})
@@ -102,38 +22,113 @@ function promenade(scene,atlas,materials){
   const x=p.x+dx*10.5,z=p.z+dz*10.5
   rails.push([x,.92,z,0,-angle,0,.3,.16,4.4],[x,.155,z,0,-angle,0,.44,.31,4.4])
   for(const offset of [-1.5,-.5,.5,1.5])pillars.push([x+dz*offset,.56,z-dx*offset,0,0,0,.11,.64,.11])
-  if(s%24===12){
+  if(s%24===4){
    lamps.push([x,.55,z,0,0,0,.35,1.1,.35],[x,3.1,z,0,0,0,.095,5.1,.095],[x,5.48,z,0,-angle,0,1.55,.09,.11])
    for(const side of [-.67,.67])bulbs.push([x+side*dx,5.71,z+side*dz,0,0,0,.22,.29,.22])
   }
-  if(s%36===0)for(const rot of [0,Math.PI/2])palms.push([x+dx*1.4,5.6,z+dz*1.4,0,rot,0,8,11.2,1])
+  if(s%36===0)tree(palms,x+dx*1.4,z+dz*1.4,10.7+Math.cos(s)*1.3,2,s)
  }
  instances(scene,box,stone,rails,false)
  instances(scene,box,stone,pillars,false)
  instances(scene,box,trim,lamps,false)
  instances(scene,new T.SphereGeometry(1,8,6),whiteBulb,bulbs,false)
- instances(scene,materials.plane,materials.palm,palms,false)
+ plant(scene,materials,palms)
  // Harbour sailboats, with separate hulls, decks and cloth panels.
+ // Sand sits below the mapped waterline and above the general city ground.
+ const beach=batch()
+ let previous
+ for(let s=220980;s<=223052;s+=4){
+  const p=atlas.at(s),dx=Math.cos(p.yaw),dz=Math.sin(p.yaw)
+  const strip=[12.2,57].map(d=>[p.x+dx*d,-.124,p.z+dz*d])
+  if(previous)beach.quad(...previous,strip[1],strip[0],white,7,.625,0,s*.15625)
+  previous=strip
+ }
+ beach.finish(scene,new T.MeshStandardMaterial({map:materials.assets.sand,side:T.DoubleSide,color:0xf0c58b}))
  const boats=[]
- for(const [x,z,angle,scale] of [[-126661,-132592,.52,1.4],[-126715,-132607,-1.2,.82],[-126703,-132460,.27,.51],[-126754,-132678,.22,1.42],[-126067,-131142,.1,1.1],[-125987,-131124,-.67,.61],[-126112,-131186,.3,.87]]){
+ for(const [x,z,angle,scale] of [[-126661,-132592,.52,1.4],[-126715,-132607,-1.2,.82],[-126700,-132466,.27,.58],[-126754,-132678,.22,1.42],[-126067,-131142,.1,1.1],[-125987,-131124,-.67,.61],[-126112,-131186,.3,.87]]){
   const boat=new T.Group();scene.add(boat);boats.push(boat)
   boat.position.set(x,0,z);boat.rotation.y=angle;boat.scale.setScalar(scale)
   mesh(boat,new T.SphereGeometry(1,16,6),dark,0,.54,0).scale.set(7,.91,1.97)
   mesh(boat,box,wood,0,1.23,0).scale.set(9,.32,2.72)
   mesh(boat,box,trim,0,8,0).scale.set(.12,15,.12)
+  mesh(boat,new T.SphereGeometry(1,24,6),chalk,0,1.01,0).scale.set(6.34,.29,1.84)
+  mesh(boat,box,chalk,1.9,1.67,0).scale.set(2.7,.66,1.82)
+  mesh(boat,box,dark,1.9,1.82,0).scale.set(2.77,.18,1.89)
+  mesh(boat,materials.floor,materials.ao,0,.115,0).scale.set(18,1,7)
   for(const side of [-1,1]){
-   const geo=new T.BufferGeometry()
-   geo.setAttribute('position',new T.Float32BufferAttribute([.25*side,2,0,6.1*side,2.2,.17,.25*side,side>0?15:12,0],3))
-   geo.computeVertexNormals();mesh(boat,geo,chalk)
+   const peak=side>0?15:12
+   const rig=new T.BufferGeometry().setFromPoints([new T.Vector3(6.8*side,1.17,0),new T.Vector3(0,15.4,0)])
+   boat.add(new T.Line(rig,new T.LineBasicMaterial({color:0x443d38})))
+   mesh(boat,box,wood,side*3,2.17,0).scale.set(6,.14,.12)
+   for(let r=0;r<3;r++){
+    const rows=[]
+    const bands=[0,.054,.084,1]
+    for(let k=0;k<=5;k++){
+     const v=T.MathUtils.lerp(bands[r],bands[r+1],k/5)
+     const row=[]
+     for(let j=0;j<=8;j++){
+      const u=j/8
+      row.push([(.14+5.8*(1-v)*u)*side,2.23+(peak-2.23)*v+.43*u*(1-v),
+       Math.sin(u*Math.PI)*(1-v)*1.41+.27*u*(1-v)])
+     }
+     rows.push(row)
+    }
+    strip(boat,rows,r===1?dark:chalk)
+   }
   }
  }
- // Low breakwater at the edge of the Qaitbay peninsula.
- const rocks=[]
- for(let j=0;j<145;j++){
-  const x=-126729+Math.sin(j*37)*4+j*.61,z=-132420+Math.cos(j*23)*4-j*.15
-  rocks.push([x,.12,z,j*.2,j*.65,j*.34,1.6,1.34,1.82,new T.Color(j%3===0?0x999389:0xc1ad94)])
+ // Follow the real harbour outline. Omit the straight clipping seams
+ // introduced when the coastal polygon was split into atlas chunks.
+ const rocks=[],foam=[],parapet=[]
+ const coastMap=materials.rocks.clone();coastMap.colorSpace=T.SRGBColorSpace
+ coastMap.wrapS=coastMap.wrapT=T.RepeatWrapping
+ const facing=new T.MeshStandardMaterial({map:coastMap,roughness:.92})
+ const harbor=[...atlas.nearby(-126675,-132450,240),...atlas.nearby(-126070,-131000,275)].filter(f=>f.kind===3)
+ function inWater(x,z){
+  return harbor.some(f=>{
+   if(x<f.left||x>f.right||z<f.top||z>f.bottom)return false
+   let inside=false
+   for(let i=0,j=f.pts.length-1;i<f.pts.length;j=i++){
+    const [u,v]=f.pts[i],[a,b]=f.pts[j]
+    if((v>z)!==(b>z)&&x<u+(a-u)*(z-v)/(b-v))inside=!inside
+   }
+   return inside
+  })
  }
- instances(scene,new T.DodecahedronGeometry(1),new T.MeshStandardMaterial(),rocks)
+ for(const f of harbor)for(let i=0,j=f.pts.length-1;i<f.pts.length;j=i++){
+  const [x,z]=f.pts[j],[u,v]=f.pts[i],len=Math.hypot(u-x,v-z)
+  if(len<.5)continue
+  const dx=(u-x)/len,dz=(v-z)/len
+  const mx=(x+u)/2,mz=(z+v)/2
+  const right=inWater(mx-dz*.22,mz+dx*.22)
+  if(right===inWater(mx+dz*.22,mz-dx*.22))continue
+  const side=right?1:-1
+  const corniche=Math.hypot(mx+126070,mz+131000)<270
+  if(!corniche&&Math.hypot(mx+126675,mz+132450)>230)continue
+  const yaw=Math.atan2(dx,dz)
+  if(!corniche)parapet.push([mx+dz*side*2.15,.48,mz-dx*side*2.15,0,yaw,0,.74,1.48,len+.22])
+  for(let l=0;l<len;l+=1.15){
+   const a=x+l*dx,b=z+l*dz,n=a*31+b*17
+   for(const k of corniche?[.05]:[-1.22,.25,1.66]){
+    const d=(k+.54*Math.sin(n+k))*side
+    const r=(corniche?.63:1.18)+.36*Math.cos(n*5+k)
+    const shade=1.21+.27*Math.sin(n*k)
+    rocks.push([a-dz*d,.29-k*.3,b+dx*d,n,n*.9,n*.31,r*1.24,r*.89,r,new T.Color().setRGB(shade,shade*.94,shade*.86)])
+   }
+   const edge=corniche?.81:2.6
+   foam.push([a-dz*side*edge,-.051,b+dx*side*edge,0,yaw,0,3.4+1.3*Math.sin(n),1,3.8])
+  }
+ }
+ instances(scene,new T.DodecahedronGeometry(1,0),facing,rocks,false)
+ instances(scene,box,stone,parapet,false)
+ const spray=canvas(128,128,g=>{
+  for(let i=0;i<1600;i++){
+   const x=64+47*Math.sin(i*843.7)*Math.cos(i*47.1),y=64+61*Math.cos(i*19.32)
+   const a=Math.max(0,1-Math.hypot(x-64,y-64)/61)
+   g.fillStyle='rgba(238,251,252,'+a*.49+')';g.fillRect(x,y,1+i%5,1+i%3)
+  }
+ })
+ instances(scene,materials.floor,new T.MeshBasicMaterial({map:spray,transparent:true,depthWrite:false}),foam,false)
  // Tahrir's central island and stone obelisk.
  const plaza=new T.Group();scene.add(plaza);plaza.position.set(41,0,-8)
  for(const [rad,h,col] of [[32,.23,0xb7aa93],[30,.29,0x627339],[19,.38,0xc3af91],[9,.74,0x9c8776],[4,2,0x857467]]){
@@ -151,13 +146,14 @@ function promenade(scene,atlas,materials){
  return time=>boats.forEach((o,i)=>{o.rotation.z=.027*Math.sin(time+i);o.position.y=Math.sin(time*1.4+i)*.12})
 }
 
-function landmarks(scene){
- const stone=new T.MeshStandardMaterial({color:0xd4b282})
+function landmarks(scene,materials){
+ const stone=masonry(materials.assets.stone)
  const top=new T.MeshStandardMaterial({color:0x655844})
  const box=new T.BoxGeometry()
  const fort=new T.Group();scene.add(fort);fort.position.set(-126583,0,-132492);fort.rotation.y=-.37
  function wall(x,y,z,w,h,d,mat=stone){
-  mesh(fort,box,mat,x,y,z).scale.set(w,h,d)
+  const block=mesh(fort,box,mat,x,y,z)
+  block.scale.set(w,h,d);block.castShadow=block.receiveShadow=true
  }
  wall(0,11,0,31,22,31)
  wall(0,3,0,65,6,56)
@@ -178,6 +174,33 @@ function landmarks(scene){
    mesh(fort,new T.CylinderGeometry(5,4,3,20),stone,side*15,23,end*15)
   }
  }
+ // Crenellations, recessed arrow slits and the national flag.
+ const dark=new T.MeshStandardMaterial({color:0x31271d})
+ const caps=[],slots=[]
+ for(const a of [-15,15])for(const b of [-15,15]){
+  for(let k=0;k<18;k++){
+   const theta=k*Math.PI/9,dx=Math.sin(theta),dz=Math.cos(theta)
+   caps.push([a+4.6*dx,24.89,b+4.6*dz,0,theta,0,.89,.98,.82])
+   if(k%2===0)for(const y of [10,16,20]){
+    const d=5-y/23
+    slots.push([a+d*dx,y,b+d*dz,0,theta,0,.26,1.21,.13])
+   }
+  }
+ }
+ instances(fort,box,new T.MeshStandardMaterial({color:0xc8ac84}),caps,false)
+ instances(fort,box,dark,slots,false)
+ wall(0,27,0,.16,12,.16,top)
+ const flag=canvas(192,128,g=>{
+  for(const [y,c] of [[0,'#b21c19'],[43,'#ffffff'],[86,'#151515']]){
+   g.fillStyle=c;g.fillRect(0,y,192,43)
+  }
+  g.fillStyle='#bd912b';g.fillRect(88,51,16,25)
+ })
+ const cloth=new T.PlaneGeometry(6.3,4.2,16,1)
+ const p=cloth.attributes.position
+ for(let i=0;i<p.count;i++)p.setZ(i,.5*Math.sin(p.getX(i)*1.8))
+ cloth.computeVertexNormals()
+ mesh(fort,cloth,new T.MeshBasicMaterial({map:flag,side:T.DoubleSide}),-3.15,30.8,0).rotation.y=.57
  const tower=new T.Group();scene.add(tower);tower.position.set(-1059,0,-191)
  mesh(tower,new T.CylinderGeometry(7,11,151,28),stone,0,75,0)
  mesh(tower,new T.CylinderGeometry(15,7,13,32),stone,0,155,0)
@@ -194,42 +217,87 @@ function batch(){
  function add(x,y,z,u,v,c){
   pos.push(x,y,z);uv.push(u,v);colors.push(c.r,c.g,c.b)
  }
- function quad(a,b,c,d,tint,w=1,h=1){
+ function quad(a,b,c,d,tint,w=1,h=1,u=0,v=0){
   const n=pos.length/3
-  add(...a,0,0,tint);add(...b,w,0,tint);add(...c,w,h,tint);add(...d,0,h,tint)
+  add(...a,u,v,tint);add(...b,u+w,v,tint);add(...c,u+w,v+h,tint);add(...d,u,v+h,tint)
   indices.push(n,n+1,n+2,n,n+2,n+3)
  }
  function polygon(pts,y,tint){
   const n=pos.length/3
   const ring=pts.map(([x,z])=>new T.Vector2(x,z))
   for(const tri of T.ShapeUtils.triangulateShape(ring,[]))indices.push(...tri.map(i=>n+i))
-  for(const [x,z] of pts)add(x,y,z,0,0,tint)
+  for(const [x,z] of pts)add(x,y,z,x/6,z/6,tint)
  }
  function finish(root,material,shadows=false){
   if(!indices.length)return
+  // Bake tile-local vertices before converting to GPU floats. Keeping
+  // 130 km coordinates in the vertex buffer loses centimetres in Alexandria.
+  const ox=pos[0],oz=pos[2]
+  for(let i=0;i<pos.length;i+=3){pos[i]-=ox;pos[i+2]-=oz}
   const g=new T.BufferGeometry()
   for(const [name,data,count] of [['position',pos,3],['uv',uv,2],['color',colors,3]])g.setAttribute(name,new T.Float32BufferAttribute(data,count))
   g.setIndex(indices);g.computeVertexNormals()
-  const m=mesh(root,g,material);m.castShadow=shadows;m.receiveShadow=true
+  const m=mesh(root,g,material,ox,0,oz);m.castShadow=shadows;m.receiveShadow=true
  }
  return {quad,polygon,finish}
 }
 const white=new T.Color(0xf4efdc),sand=new T.Color(0xb9a482),grass=new T.Color(0x82914d)
-const tones=[0xd3bda3,0xd8c7b7,0xeadbc6,0xdec5a1,0xb5aba0,0xf4e3c8,0xf4f0ec,0xccac9b].map(c=>new T.Color(c))
+const tones=[0xede5e2,0xe4ecfc,0xf5ede6,0xfff1d5,0xc4ccda,0xeee5de,0xf3ecdd,0xe3d6cc].map(c=>new T.Color(c))
+function tree(trees,x,z,height,kind,seed){
+ const w=[.85,1.30,.755][kind]*height
+ const light=.78+.21*Math.sin(seed)
+ trees.push([x,height*.5-.18,z,0,0,0,w,height,1,new T.Color().setRGB(light,1,kind/2)])
+}
+function plant(root,m,trees){
+ instances(root,m.plane,m.palm,trees,false)
+ instances(root,m.floor,m.leafShade,trees.map(([x,,z,,,,w,h,,tint])=>
+  [x+.32*h,.023,z+.94*h,0,Math.PI+.325,0,w,1,1.99*h,tint]),false)
+ instances(root,m.floor,m.ao,trees.map(([x,,z,,,,w])=>[x,.018,z,0,0,0,w*.71,1,w*.69]),false)
+}
 function buildTile(features,materials){
- const group=new T.Group(),roads=batch(),walls=batch(),flat=batch(),water=batch()
+ const group=new T.Group(),roads=batch(),walls=batch(),flat=batch(),water=batch(),green=batch(),walk=batch()
  const trees=[],blocks=[]
  for(const {kind,pts,attr,left,top,right,bottom} of features){
   if(kind===3){water.polygon(pts,-.086,white);continue}
-  if(kind===4){flat.polygon(pts,-.105,grass);continue}
+  if(kind===4){green.polygon(pts,-.105,white);continue}
   const seed=Math.floor(Math.abs(left*11+top*29))
   if(kind===2){
    if(Math.hypot(left+126583,top+132492)<36||Math.hypot(left+1059,top+191)<26)continue
    const h=attr||(Math.min(right-left,bottom-top)<6?4.2:6+(seed%11)*3.15)
    const color=tones[seed%tones.length]
+   const heritage=Math.hypot(left,top)<2100
+   const style=heritage?[0,1,0,3,0,1,2][seed%7]:top< -128500?[3,0,3,1,3,2][seed%6]:seed%4
+   const startV=style<2?.504:.004
+   const startU=style%2?.504:.004
+   const dir=pts.reduce((sum,[x,z],i)=>sum+x*pts[(i+1)%pts.length][1]-z*pts[(i+1)%pts.length][0],0)>0?1:-1
    for(let i=0,j=pts.length-1;i<pts.length;j=i++){
     const [x,z]=pts[j],[u,v]=pts[i]
-    walls.quad([x,-.13,z],[u,-.13,v],[u,h,v],[x,h,z],color,Math.hypot(u-x,v-z)/19,h/18.9)
+    const length=Math.hypot(u-x,v-z)
+    if(length<.01)continue
+    const dx=(u-x)/length,dz=(v-z)/length
+    const pt=(d,y,w=0)=>[x+d*dx+w*dir*dz,y,z+d*dz-w*dir*dx]
+    const cols=Math.max(1,Math.round(length/18)),width=length/cols
+    const rows=Math.max(1,Math.round(h/17.5))
+    const cut=style===0?.23:style===1?.126:.11
+    // Shops are confined to street level. Upper tiers reuse residential floors.
+    for(let k=0;k<cols;k++)for(let r=0;r<rows;r++){
+     const l=width*k,b=l+width,base=r===0?-.19:h*r/rows,cap=h*(r+1)/rows
+     const crop=Math.min(1,width/13),fraction=Math.min(1,(cap-base)/13)
+     const section=r?cut:0
+     walls.quad(pt(l,base),pt(b,base),pt(b,cap),pt(l,cap),color,.492*crop,.492*fraction*(1-section),startU,startV+.492*section)
+    }
+    if(length>3.2){
+     // Projecting cornice, deep lintel and pavement outside the facade.
+     flat.quad(pt(0,h),pt(length,h),pt(length,h,.36),pt(0,h,.36),sand)
+     flat.quad(pt(0,h-.36,.36),pt(length,h-.36,.36),pt(length,h,.36),pt(0,h,.36),color)
+     walk.quad(pt(0,.07),pt(length,.07),pt(length,.07,1.53),pt(0,.07,1.53),white,length/3,.51)
+     flat.quad(pt(0,-.19,1.53),pt(length,-.19,1.53),pt(length,.07,1.53),pt(0,.07,1.53),sand)
+     if(h>6){
+      const level=h/rows*cut
+      flat.quad(pt(0,level),pt(length,level),pt(length,level-.1,.46),pt(0,level-.1,.46),sand)
+      flat.quad(pt(0,level-.28,.46),pt(length,level-.28,.46),pt(length,level-.1,.46),pt(0,level-.1,.46),color)
+     }
+    }
    }
    flat.polygon(pts,h,sand)
    continue
@@ -258,20 +326,22 @@ function buildTile(features,materials){
    for(let l=12;l<len;l+=44){
     const [tx,,tz]=at(l,-width/2-1.2,0)
     blocks.push([tx,4.1,tz,0,0,0,.108,8.2,.108])
-    blocks.push([tx-b,8.1,tz+a,0,-Math.atan2(a,b),0,2.3,.14,.24])
+    blocks.push([tx-b,8.1,tz+a,0,Math.atan2(a,b),0,2.3,.14,.24])
     if(seed%3===0||z< -129000){
      const [px,,pz]=at(l,width/2+1.9,0)
-     for(const tilt of [0,Math.PI/2])trees.push([px,5.2,pz,0,tilt,0,7.6,10.4,1])
+     tree(trees,px,pz,9.4+2*Math.sin(px),seed%3,px)
     }
    }
   }
  }
  roads.finish(group,materials.road)
+ green.finish(group,materials.turf)
+ walk.finish(group,materials.walk)
  flat.finish(group,materials.flat)
  walls.finish(group,materials.wall,true)
  water.finish(group,materials.water)
  instances(group,materials.box,materials.steel,blocks,false)
- instances(group,materials.plane,materials.palm,trees,false)
+ plant(group,materials,trees)
  return group
 }
 function guidance(scene,atlas){
@@ -284,7 +354,7 @@ function guidance(scene,atlas){
  arrows.frustumCulled=false
  const dummy=new T.Object3D()
  // Keep a continuous driveable deck even where routing and extract dates differ.
- const deck=batch(),lines=batch()
+ const deck=batch(),motorway=batch(),lines=batch()
  let prev
  for(let i=0;i<atlas.points.length;i++){
   const [x,z]=atlas.points[i],s=atlas.metres[i]
@@ -294,7 +364,8 @@ function guidance(scene,atlas){
   const sides=[side(-w),side(w)]
   if(prev){
    const length=s-atlas.metres[i-1]
-   deck.quad(...prev,sides[1],sides[0],white,w/3,length/6)
+   const surface=w>7?motorway:deck
+   surface.quad(...prev,sides[1],sides[0],white,w/3,length/6)
    if(w>7)for(const k of [0,1]){
     const v=prev[k],u=sides[k],dx=k?-.18:.18
     const edge=p=>[p[0],.02,p[2]],inside=p=>[p[0]+Math.cos(angle)*dx,.02,p[2]+Math.sin(angle)*dx]
@@ -331,7 +402,7 @@ function guidance(scene,atlas){
  const end=mesh(scene,new T.PlaneGeometry(5.3,1.44),new T.MeshStandardMaterial({map:flag,side:T.DoubleSide}),marker.x+3,3.35,marker.z-8)
  end.rotation.y=-marker.yaw
  for(const k of [-1,1])mesh(scene,new T.BoxGeometry(.105,3.3,.105),metal,end.position.x+k*2*Math.cos(marker.yaw),1.65,end.position.z+k*2*Math.sin(marker.yaw))
- return {deck,show(t){
+ return {deck,motorway,show(t){
   arrows.count=0
   if(t.guide.d>55)return
   const pitch=t.guide.s>22000&&t.guide.s<215000?42:13
@@ -343,34 +414,56 @@ function guidance(scene,atlas){
   arrows.instanceMatrix.needsUpdate=true
  }}
 }
-export function egypt(scene,[sky,asphalt,normal],atlas){
+export function egypt(scene,[sky,asphalt,normal,cliff,rocks],atlas,assets){
  sky.mapping=T.EquirectangularReflectionMapping
- scene.environment=sky;scene.environmentIntensity=.61
- scene.background=sky;scene.backgroundIntensity=.62
- scene.fog=new T.FogExp2(0xd4dee6,.00365)
- const sun=new T.DirectionalLight(0xffe4c1,3.2)
+ scene.environment=sky;scene.environmentIntensity=.52
+ scene.background=sky;scene.backgroundIntensity=.53
+ scene.backgroundRotation.y=scene.environmentRotation.y=2.34
+ scene.fog=new T.FogExp2(0xdacfc3,.00335)
+ const sun=new T.DirectionalLight(0xffdeb0,4.65)
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
  Object.assign(sun.shadow.camera,{left:-43,right:43,top:43,bottom:-43,near:1,far:280})
  sun.shadow.normalBias=.02;sun.shadow.bias=-.00026
- scene.add(sun,sun.target,new T.HemisphereLight(0xe6f6ff,0xaf9573,1.52))
+ scene.add(sun,sun.target,new T.HemisphereLight(0xcadeff,0xc19772,1.22))
  const map=asphalt.clone(),bump=normal.clone()
  map.colorSpace=T.SRGBColorSpace
  for(const t of [map,bump]){t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8}
  const common={vertexColors:true,side:T.DoubleSide}
  const materials={
   road:new T.MeshStandardMaterial({...common,map,normalMap:bump,normalScale:new T.Vector2(.29,.29),roughness:.87,color:0xb5b3b0}),
-  wall:new T.MeshLambertMaterial({...common,map:masonry()}),
-  flat:new T.MeshLambertMaterial(common),water:sea(),palm:palms(),
+  assets,rocks,
+  wall:new T.MeshLambertMaterial({...common,map:assets.facades}),
+  turf:new T.MeshLambertMaterial({...common,map:assets.grass,color:0xc6db9c}),
+  walk:new T.MeshLambertMaterial({...common,map:assets.tiles}),
+  ao:contactMaterial(),floor:new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
+  flat:new T.MeshLambertMaterial(common),water:sea(sky),palm:treeMaterial(assets.trees),leafShade:treeMaterial(assets.trees,true),
   steel:new T.MeshStandardMaterial({color:0x676566}),box:new T.BoxGeometry(),plane:new T.PlaneGeometry()
  }
- const base=asphalt.clone();base.colorSpace=T.SRGBColorSpace
- base.wrapS=base.wrapT=T.RepeatWrapping;base.repeat.set(288,288)
+ // Low-contrast rubber paths and dusty lane edges on the four-lane deck.
+ const highway=materials.road.clone()
+ highway.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+   #include <map_fragment>
+   float across=vMapUv.x*6.;
+   float tyre=abs(abs(mod(across-.1,4.)-2.)-.81);
+   float blend=1.-smoothstep(.05,.48,tyre);
+   float shoulder=smoothstep(7.4,8.1,abs(across-8.1));
+   diffuseColor.rgb*=1.-.24*blend*(1.-smoothstep(42.,170.,length(vViewPosition)));
+   diffuseColor.rgb+=vec3(.056,.036,.018)*shoulder;
+  `)
+ }
+ const base=assets.tiles.clone();base.colorSpace=T.SRGBColorSpace
+ base.wrapS=base.wrapT=T.RepeatWrapping;base.repeat.set(640,640)
+ const desertMap=assets.sand.clone();desertMap.repeat.set(240,240)
+ const skyline=horizon(scene,assets)
+ const details=roadside(scene,atlas,materials,tree,plant)
  const ground=mesh(scene,new T.PlaneGeometry(2600,2600),new T.MeshStandardMaterial({map:base,color:0xe8ceb0,roughness:.94}))
  const animate=promenade(scene,atlas,materials)
  ground.rotation.x=-Math.PI/2;ground.receiveShadow=true
  const gps=guidance(scene,atlas)
  gps.deck.finish(scene,materials.road)
- landmarks(scene)
+ gps.motorway.finish(scene,highway)
+ landmarks(scene,materials)
  const fleet=new T.Group();scene.add(fleet)
  let updateCars
  const chunks=new Map()
@@ -395,11 +488,18 @@ export function egypt(scene,[sky,asphalt,normal],atlas){
     tile.userData={x,z};scene.add(tile);chunks.set(k,tile)
    }
   }
-  ground.material.color.setHex(c.trip.guide.s>24000&&c.trip.guide.s<197000&&c.trip.guide.d<3000?0xffd299:0xd1c4b6)
-  ground.position.set(Math.floor(p.x/650)*650,-.175,Math.floor(p.z/650)*650)
+  const desert=c.trip.guide.s>24000&&c.trip.guide.s<197000&&c.trip.guide.d<3000
+  skyline(p,desert)
+  details(p,c.trip,desert)
+  scene.fog.density=desert?.00285:.00335
+  ground.material.map=desert?desertMap:base
+  ground.material.color.setHex(desert?0xefbd84:0xe3dfde)
+  // Move only in whole texture periods so the pavement stays planted.
+  const interval=650
+  ground.position.set(Math.round(p.x/interval)*interval,-.175,Math.round(p.z/interval)*interval)
   animate(time)
   materials.water.uniforms.time.value=time
-  sun.position.set(p.x+64,124,p.z+52);sun.target.position.copy(p)
+  sun.position.set(p.x-28,64,p.z-128);sun.target.position.copy(p)
   const driver=c.trip.driver
   fleet.visible=!!driver
   if(driver){

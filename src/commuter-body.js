@@ -49,6 +49,10 @@ export function shell(s,far=false){
  if(far){
   box(paint,0,(belt+.21)/2,0,2*W,belt-.21,2*L)
   box(dark,0,.19,0,2*W-.08,.16,axle+.35)
+  for(const sign of [-1,1])for(const side of [-1,1]){
+   add(new T.CylinderGeometry(R,R,.18,10).rotateZ(Math.PI/2),dark,side*(W-.068),R,sign*axle/2)
+   add(new T.CylinderGeometry(R*.62,R*.62,.04,8).rotateZ(Math.PI/2),chrome,side*(W+.015),R,sign*axle/2)
+  }
  }else{
   box(dark,0,.28,0,2*W-.38,.258,2*L-.05)
   for(const sign of [-1,1]){

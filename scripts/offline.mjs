@@ -6,7 +6,7 @@ const assets='dist/assets/'
 const bundle=suffix=>read(assets+readdirSync(assets).find(n=>n.endsWith(suffix)))
 const files={}
 for(const file of readdirSync('public')){
- if(/\.(hdr|jpg|bin|wav)$/.test(file))files[file]=uri('public/'+file,file.endsWith('jpg')?'image/jpeg':file.endsWith('wav')?'audio/wav':'application/octet-stream')
+ if(/\.(hdr|jpg|webp|bin|wav)$/.test(file))files[file]=uri('public/'+file,file.endsWith('webp')?'image/webp':file.endsWith('jpg')?'image/jpeg':file.endsWith('wav')?'audio/wav':'application/octet-stream')
 }
 const css=bundle('.css').replace(/url\(\.\/([^)]+)\)/g,(_,name)=>'url('+uri(assets+name,'font/'+name.split('.').pop())+')')
 const code=bundle('.js').replaceAll('</script','<\\/script')

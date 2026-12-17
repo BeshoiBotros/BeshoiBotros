@@ -81,3 +81,41 @@ test('desert road traffic follows the itinerary and honours the horn',async()=>{
  step(c,{},1/120)
  assert.equal(c.trip.driver,null)
 })
+
+test('parked cars stay clear of the route, unload on the highway and respawn consistently',async()=>{
+ const T=await import('three')
+ const {roadside}=await import('../src/roadside.js')
+ const root=new T.Group(),materials={assets:{grass:null},box:new T.BoxGeometry(),
+  floor:new T.PlaneGeometry(),ao:new T.MeshBasicMaterial(),steel:new T.MeshBasicMaterial()}
+ const update=roadside(root,atlas,materials,()=>{},()=>{})
+ function visit(i){
+  const p=atlas.spawn(i)
+  const t={guide:atlas.nearest(p.x,p.z)}
+  update(p,t,i===4)
+  return t.parked
+ }
+ const start=visit(0)
+ assert.ok(start.length>0)
+ assert.deepEqual(visit(4),[])
+ for(const f of [...start,...visit(6),...visit(10)]){
+  const x=f.left+3,z=f.top+3
+  const road=atlas.road(x,z,atlas.nearby(x,z,24))
+  assert.ok(road.d>road.width/2+1.39)
+  assert.ok(atlas.nearest(x,z).d>6)
+ }
+ assert.deepEqual(visit(0),start)
+})
+
+test('parked car contacts are registered even with no buildings in the area',async()=>{
+ const {travel}=await import('../src/atlas.js')
+ const c=reset({},specs[3],0,'egypt')
+ locateTrip(c,atlas,atlas.spawn(0))
+ Object.assign(c.trip,{guide:{d:12,s:0},blocks:[],parked:[
+  {kind:2,pts:[[.7,-2.22],[2.46,-2.22],[2.46,2.22],[.7,2.22]],left:.7,right:2.46,top:-2.22,bottom:2.22}
+ ]})
+ c.yaw=0
+ const hits=[]
+ travel(c,(_,x,z,d)=>hits.push({x,z,d}),1/120)
+ assert.equal(hits.length,2)
+ assert.ok(hits.every(h=>h.x>.99&&Math.abs(h.z)<1e-6&&h.d>0))
+})

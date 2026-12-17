@@ -1,4 +1,5 @@
 import {Atlas,stops,locateTrip} from './atlas.js'
+import {egyptAssets} from './egypt-materials.js'
 import {egypt} from './egypt.js'
 import {updateBody} from './crush.js'
 import {inspectionBay,damageLabel} from './inspection.js'
@@ -35,7 +36,7 @@ async function setup(){
  }))
  let scene,place,effects,venue=0
  const worlds=[],audio=new AudioBus()
- let atlas,loading=false,viewing=false,look=0
+ let atlas,egyptMaps,loading=false,viewing=false,look=0
  const origin=$('origin')
  for(const [id,[label]] of stops.entries())origin.add(new Option(label,id))
  let saved=0
@@ -51,10 +52,13 @@ async function setup(){
    loading=true;$('load').hidden=false;$('progress').removeAttribute('value')
    $('status').textContent='جارٍ تحميل القاهرة والإسكندرية'
    try{
-    const r=await fetch(file('egypt.bin'))
-    if(!r.ok)throw Error(r.statusText)
-    const stream=r.body.pipeThrough(new DecompressionStream('gzip'))
-    atlas=new Atlas(await new Response(stream).arrayBuffer())
+    const readAtlas=async()=>{
+     const r=await fetch(file('egypt.bin'))
+     if(!r.ok)throw Error(r.statusText)
+     const stream=r.body.pipeThrough(new DecompressionStream('gzip'))
+     return new Atlas(await new Response(stream).arrayBuffer())
+    }
+    ;[atlas,egyptMaps]=await Promise.all([readAtlas(),egyptAssets(textures,file)])
    }catch(error){
     console.error(error);alert('تعذّر تحميل الخريطة. جرّب متصفح حديث أو نسخة التحميل.');return
    }finally{loading=false;$('load').hidden=true}
@@ -67,7 +71,7 @@ async function setup(){
   if(car)scene.remove(car.root)
   if(!worlds[venue]){
    const stage=new T.Scene()
-   const update=id==='egypt'?egypt(stage,maps,atlas):id==='highway'?highway(stage,maps,soft):id==='coast'?world(stage,maps,soft):district(stage,id,maps,soft)
+   const update=id==='egypt'?egypt(stage,maps,atlas,egyptMaps):id==='highway'?highway(stage,maps,soft):id==='coast'?world(stage,maps,soft):district(stage,id,maps,soft)
    if(soft||innerWidth<800)stage.traverse(o=>{
     if(o.isDirectionalLight)o.shadow.mapSize.set(1024,1024)
     if(o.isInstancedMesh&&o.material.alphaTest)o.castShadow=false

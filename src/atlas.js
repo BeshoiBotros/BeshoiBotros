@@ -154,7 +154,7 @@ export function travel(c,impact,dt){
  // Bridge and tunnel centre lines have priority over the flat polygons.
  if(t.guide.d<3.5)return
  const sn=Math.sin(c.yaw),cs=Math.cos(c.yaw)
- for(const f of t.blocks){
+ for(const list of [t.blocks,t.parked??[]])for(const f of list){
   if(c.x<f.left-4||c.x>f.right+4||c.z<f.top-4||c.z>f.bottom+4)continue
   if(f.kind===3&&t.surface)continue
   for(const arm of [-1.32,1.32]){
