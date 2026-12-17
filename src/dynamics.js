@@ -31,7 +31,7 @@ function controls(c,u,v,w,dt){
  const returning=steer*c.steer<=0||Math.abs(steer)<Math.abs(c.steer)
  // Shorter input ramp on the highway. Keep the tyre limits and the
  // physical steering rack, including when changing direction mid-turn.
- const quick=c.traffic?clamp((speed-5)/10,0,1):0
+ const quick=c.traffic||c.trip?clamp((speed-5)/10,0,1):0
  const release=steer*c.steer<0?5.4:5.2
  c.steer=approach(c.steer,steer,dt*(returning?release+quick*5:2.95+quick*6.45))
  // A gamepad can request partial lock. Shape keyboard strokes and reserve

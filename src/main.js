@@ -1,3 +1,5 @@
+import {Atlas,stops,locateTrip} from './atlas.js'
+import {egypt} from './egypt.js'
 import {updateBody} from './crush.js'
 import {inspectionBay,damageLabel} from './inspection.js'
 import {driverPad} from './driver.js'
@@ -33,7 +35,30 @@ async function setup(){
  }))
  let scene,place,effects,venue=0
  const worlds=[],audio=new AudioBus()
- function setMap(n){
+ let atlas,loading=false,viewing=false,look=0
+ const origin=$('origin')
+ for(const [id,[label]] of stops.entries())origin.add(new Option(label,id))
+ let saved=0
+ try{saved=Number(localStorage.getItem('apex.egypt.km'))||0}catch{}
+ if(saved>0)origin.add(new Option('كمّل من كم '+Math.round(saved/1000),'resume'))
+ origin.onchange=()=>{select(selected);origin.blur()}
+ function arrival(pos){
+  locateTrip(c,atlas,pos);yaw=c.yaw;dirty=true
+ }
+ async function setMap(n){
+  if(loading)return
+  if(venues[n]?.id==='egypt'&&!atlas){
+   loading=true;$('load').hidden=false;$('progress').removeAttribute('value')
+   $('status').textContent='جارٍ تحميل القاهرة والإسكندرية'
+   try{
+    const r=await fetch(file('egypt.bin'))
+    if(!r.ok)throw Error(r.statusText)
+    const stream=r.body.pipeThrough(new DecompressionStream('gzip'))
+    atlas=new Atlas(await new Response(stream).arrayBuffer())
+   }catch(error){
+    console.error(error);alert('تعذّر تحميل الخريطة. جرّب متصفح حديث أو نسخة التحميل.');return
+   }finally{loading=false;$('load').hidden=true}
+  }
   venue=(n+venues.length)%venues.length
   const {id,title}=venues[venue]
   document.body.dataset.map=id
@@ -42,7 +67,7 @@ async function setup(){
   if(car)scene.remove(car.root)
   if(!worlds[venue]){
    const stage=new T.Scene()
-   const update=id==='highway'?highway(stage,maps,soft):id==='coast'?world(stage,maps,soft):district(stage,id,maps,soft)
+   const update=id==='egypt'?egypt(stage,maps,atlas):id==='highway'?highway(stage,maps,soft):id==='coast'?world(stage,maps,soft):district(stage,id,maps,soft)
    if(soft||innerWidth<800)stage.traverse(o=>{
     if(o.isDirectionalLight)o.shadow.mapSize.set(1024,1024)
     if(o.isInstancedMesh&&o.material.alphaTest)o.castShadow=false
@@ -68,6 +93,7 @@ async function setup(){
   if(car)scene.remove(car.root)
   car=models[selected]??=carModel(selected)
   scene.add(car.root);reset(c,specs[selected],0,venues[venue].id);yaw=c.yaw
+  if(c.map==='egypt')arrival(origin.value==='resume'?atlas.at(saved):atlas.spawn(+origin.value))
   $('model').textContent=c.spec.name
   $('spec').textContent=(c.spec.hp?'CHALLENGER  ·  ':c.spec.model?c.spec.model+'  ·  ':'')+c.spec.drive+'  ·  '+powerLabel(c.spec)+'  ·  '+c.spec.torque+' NM'
   $('pips').innerHTML=specs.map((_,i)=>'<b class="'+(selected===i?'active':'')+'"></b>').join('')
@@ -85,6 +111,7 @@ async function setup(){
   }
  }
  function start(){
+  if(loading)return
   rollingStart()
   playing=true;paused=false;document.body.dataset.state='drive'
   setCamera(mode)
@@ -125,11 +152,16 @@ async function setup(){
  $('damage').onclick=()=>inspect(true)
  $('returnDrive').onclick=()=>inspect(false)
  $('fix').onclick=()=>{inspect(false);recover()}
- function recover(){
+ function recover(route=false){
   const {index,points,distance,elapsed,laps,lastLap}=c
   const passes=c.traffic?.passes
-  const pos=c.map==='coast'?{}:respawn(c)
+  const trip=c.trip
+  const pos=trip||c.map==='coast'?{}:respawn(c)
   reset(c,c.spec,index,c.map);Object.assign(c,{points,distance,elapsed,laps,lastLap},pos);yaw=c.yaw
+  if(trip){
+   const road=trip.road
+   arrival(route||trip.guide.d<15||!isFinite(road.d)?trip.guide:road)
+  }
   if(c.traffic){
    for(const d of c.traffic.vehicles)d.z+=c.z
    c.traffic.passes=passes
@@ -188,7 +220,7 @@ async function setup(){
  let orbit=0,drag
  const menu=$('menu')
  menu.onpointerdown=e=>{
-  if(e.target.closest('button')||e.button!==0)return
+  if(e.target.closest('button,select,label,a')||e.button!==0)return
   drag={id:e.pointerId,x:e.clientX,angle:orbit}
   menu.setPointerCapture(e.pointerId)
  }
@@ -199,11 +231,37 @@ async function setup(){
  }
  menu.onlostpointercapture=()=>{drag=null}
  $('rotate').onclick=()=>{orbit+=Math.PI;dirty=true}
- $('reset').onclick=recover
+ $('reset').onclick=()=>recover()
+ const panorama=$('panorama')
+ function freeLook(active){
+  viewing=active;panorama.hidden=!active
+  document.body.classList.toggle('viewing',active)
+  clearInput();last=performance.now()
+  if(active){
+   look=c.trip.guide.s>223510&&c.trip.guide.d<65?.30:c.trip.guide.s>220000&&c.trip.guide.d<65?c.yaw+Math.PI/2:c.yaw
+   audio.update(c,false,false)
+  }
+ }
+ $('view').onclick=()=>freeLook(true)
+ $('backView').onclick=()=>freeLook(false)
+ let startX
+ panorama.onpointerdown=e=>{
+  if(e.target.closest('button'))return
+  startX=e.clientX;panorama.setPointerCapture(e.pointerId)
+ }
+ panorama.onpointermove=e=>{
+  if(!panorama.hasPointerCapture(e.pointerId))return
+  look+=(startX-e.clientX)*Math.PI*2/innerWidth;startX=e.clientX
+ }
  $('cam').onclick=()=>setCamera([3,2,0,1][mode])
  window.addEventListener('keydown',e=>{
-  if(e.repeat)return
   const k=e.code
+  if(viewing){
+   if(k==='ArrowRight'||k==='ArrowLeft')look+=k==='ArrowRight'?.09:-.09
+   if(!e.repeat&&(k==='KeyL'||k==='Escape'))freeLook(false)
+   return
+  }
+  if(e.repeat||loading||e.target===origin)return
   if(inspecting){
    if(k==='Escape'||k==='KeyB')inspect(false)
    if(k==='KeyR')$('fix').click()
@@ -220,7 +278,7 @@ async function setup(){
   if(k==='Escape'){e.preventDefault();panel();return}
   if(!playing){
    if(k==='KeyG')$('rotate').click()
-   if(['Digit1','Digit2','Digit3','Digit4'].includes(k))setMap(+k.slice(-1)-1)
+   if(['Digit1','Digit2','Digit3','Digit4','Digit5'].includes(k))setMap(+k.slice(-1)-1)
    if(k==='ArrowRight'||k==='KeyD')select(selected+1)
    if(k==='ArrowLeft'||k==='KeyA')select(selected-1)
    if(k==='Enter'&&(!document.activeElement.matches('button:focus-visible')||document.activeElement.matches('#next,#prev'))||k==='KeyW'||k==='ArrowUp'){e.preventDefault();start()}
@@ -228,6 +286,8 @@ async function setup(){
    if(k==='Space')e.preventDefault()
    if(k==='KeyB'&&c.damage.peak){inspect(true);return}
    if(k==='KeyR')recover()
+   if(c.trip&&k==='KeyL'){freeLook(true);return}
+   if(c.trip&&k==='KeyN')recover(true)
    if(k==='KeyZ')indicate(c,-1)
    if(k==='KeyX')indicate(c,1)
    if(k==='KeyH')honk(c)
@@ -241,7 +301,7 @@ async function setup(){
   pressed.add(k)
  })
  window.addEventListener('keyup',e=>pressed.delete(e.code))
- window.addEventListener('blur',()=>{if(playing&&!paused&&!inspecting)panel();clearInput()})
+ window.addEventListener('blur',()=>{if(playing&&!paused&&!inspecting&&!viewing)panel();clearInput()})
  $('panel').oncancel=e=>{e.preventDefault();close()}
  document.querySelectorAll('[data-key]').forEach(b=>{
   b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);touch.set(e.pointerId,b.dataset.key);b.classList.add('down')}
@@ -268,7 +328,8 @@ async function setup(){
    hub.rotation.y=-wheel.angle
    rim.rotation.x=-wheel.rotation
   }
-  for(const lamp of car.indicators)lamp.visible=!!c.traffic?.blink&&c.traffic.signal===lamp.userData.side
+  const flow=c.traffic??c.trip?.driver?.traffic
+  for(const lamp of car.indicators)lamp.visible=!!flow?.blink&&flow.signal===lamp.userData.side
   car.flare.opacity=c.brake>.05||c.hand>.1?.99:c.map==='city'?.78:.46
   const aspect=camera.aspect,portrait=aspect<1
   if(!playing){
@@ -278,6 +339,12 @@ async function setup(){
    camera.position.copy(p).add(eye.applyAxisAngle(V(0,1,0),orbit))
    camera.lookAt(p.clone().add(target.applyAxisAngle(V(0,1,0),orbit)))
    camera.fov=36
+  }else if(viewing){
+   const point=c.trip.guide.s>223510&&c.trip.guide.d<65
+   const x=point?-126701:c.x,z=point?-132433:c.z
+   camera.position.set(x,point?6.8:5.5,z)
+   camera.lookAt(x+Math.sin(look)*30,point?2.4:1.7,z-Math.cos(look)*30)
+   camera.fov=portrait?86:66
   }else if(mode===3){
    const q=car.root.quaternion
    const forward=V(0,0,-1).applyQuaternion(q)
@@ -326,7 +393,7 @@ async function setup(){
    camera.fov=(mode===0?56:mode===1?58:69)+Math.min(5,c.speed*.12)+(portrait?16:0)
   }
   camera.updateProjectionMatrix()
-  if(playing&&mode===3)cockpit(scene,camera,car,c,clock)
+  if(playing&&!viewing&&mode===3)cockpit(scene,camera,car,c,clock)
   else renderer.render(scene,camera)
  }
  function input(){
@@ -359,16 +426,23 @@ async function setup(){
  function loop(time){
   requestAnimationFrame(loop)
   let dt=Math.min(.1,Math.max(0,time-last)/1000);last=time
+  if(viewing){clock+=dt;draw(dt,{});return}
   if(inspecting){
    if(dirty)bay.render(renderer,car,scene)
    dirty=false;return
   }
-  if(paused||!playing&&!dirty)return
+  if(loading||paused||!playing&&!dirty)return
 
   const u=input()
   if(playing){
    acc+=dt;clock+=dt
    while(acc>=1/120){step(c,u,1/120);acc-=1/120}
+   if(c.trip&&c.trip.guide.d<16&&Math.abs(saved-c.trip.guide.s)>350&&c.trip.guide.s>350){
+    saved=c.trip.guide.s
+    try{localStorage.setItem('apex.egypt.km',saved)}catch{}
+    if(!origin.querySelector('[value=resume]'))origin.add(new Option('','resume'))
+    origin.querySelector('[value=resume]').textContent='كمّل من كم '+Math.round(saved/1000)
+   }
    effects(c,dt);audio.update(c,c.throttle,true,mode===3);hud(c)
    frameSum+=dt
    if(++frames===90){

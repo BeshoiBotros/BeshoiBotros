@@ -16,7 +16,9 @@
   <button data-mapid="coast">الساحل</button>
   <button data-mapid="yard">التدريب</button>
   <button data-mapid="highway">السريع</button>
+  <button data-mapid="egypt">مصر</button>
  </div>
+ <div id="origins" dir="rtl"><label for="origin">ابدأ من</label><select id="origin"></select></div>
  <div id="modes" role="group" aria-label="مساعدة القيادة">
   <button data-mode="road" title="تحكم بالثبات والجر">ثبات كامل</button>
   <button data-mode="sport" title="يسمح بانزلاق أكبر">رياضي</button>
@@ -32,6 +34,7 @@
  <footer><button id="fix" class="primary">إصلاح وإعادة للطريق · R</button><button id="returnDrive">رجوع · B</button></footer>
 </section>
 <div id="hud">
+ <div id="navigator" dir="rtl"><b id="direction"></b><span id="street"></span><button id="view">نظرة حرّة · L</button></div>
  <button id="damage" dir="rtl" hidden></button>
  <div id="driverPad" hidden aria-hidden="true"><span></span></div>
  <div id="score"><small>DRIFT SCORE</small><strong id="points">0</strong><span id="best"></span></div>
@@ -57,6 +60,8 @@
  <div id="touch"><div><button data-key="ArrowLeft"><i data-icon="left"></i></button><button data-key="ArrowRight"><i data-icon="right"></i></button></div>
  <div><button data-key="Space">دريفت</button><button data-key="ArrowDown"><i data-icon="brake"></i></button><button data-key="ArrowUp"><i data-icon="gas"></i></button></div></div>
 </div>
+<div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a> / OSRM</div>
+<div id="panorama" hidden dir="rtl"><button id="backView">رجوع للقيادة · L</button><span>اسحب علشان تبص حواليك</span></div>
 <nav>
  <button class="ride" id="reset" title="إصلاح السيارة وإعادتها إلى المسار (R)"><i data-icon="reset"></i></button>
  <button class="ride" id="cam" title="الكاميرا (C) · داخل السيارة (I)" aria-label="تبديل الكاميرا"><i data-icon="cam"></i></button>
@@ -81,6 +86,8 @@
  <p>خفّف البنزين واضغط 2 لتثبيت الغيار الثاني قبل المنعطف. أي نقلة يدوية تثبّت الغيار حتى تغيّره أو تضغط T. لو دوران المحرك هيزيد عن الحد، خفّف السرعة وحاول تاني. للرجوع اضغط الفرامل مرة أخرى بعد التوقف.</p>
  <p>للتحكم التدريجي بالماوس أو اللمس، اضغط على الطريق واسحب يمين أو شمال للتوجيه، لفوق للبنزين ولتحت للفرامل. سيب السحب عشان ترفع رجلك وتسيب الدركسيون يرجع.</p>
  <p>مع يد اللعب استخدم العصا اليسرى والزنادين، وA لفرامل اليد، وLB لغيار أقل وRB لأعلى وY لتبديل وضع الفتيس.</p>
+ <p>خريطة مصر على زر 5 في الجراج. اتبع الأسهم الخضراء أو استكشف الشوارع. اضغط L للنظر حولك، وN للعودة إلى مسار الرحلة.</p>
+ <p class="licenses">صوت M5 مقتبس من <a href="https://freesound.org/people/Omidzamani/sounds/755507/" target="_blank" rel="noopener">Car Rev · Omidzamani</a> بترخيص <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>. عُدّل ومُزج بطبقات محرك. للاستخدام غير التجاري.</p>
  <div class="actions"><button id="resume" class="primary">متابعة</button><button id="exit">السيارة والخريطة</button></div>
 </dialog>
 <div id="load"><h2>APEX <span>DRIFT</span></h2><progress id="progress" max="6" value="0"></progress><div id="status" dir="rtl">جارٍ تجهيز المضمار</div></div>

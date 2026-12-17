@@ -4,7 +4,8 @@ export const maps=[
  {id:'city',title:'NOVA CITY',label:'شوارع المدينة',radius:LIMIT,z:44},
  {id:'coast',title:'COSTA VERA',label:'ساحل فيرا',z:0},
  {id:'yard',title:'DRIFT PARK',label:'ساحة التدريب',radius:184,z:69},
- {id:'highway',title:'SUNRISE HIGHWAY',label:'الطريق السريع',z:0}
+ {id:'highway',title:'SUNRISE HIGHWAY',label:'الطريق السريع',z:0},
+ {id:'egypt',title:'CAIRO  /  ALEXANDRIA',label:'القاهرة والإسكندرية',z:0}
 ]
 export const pads=[[-50,-18],[50,-18],[0,88]]
 export const blocks=[]

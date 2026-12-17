@@ -32,7 +32,23 @@ for(let i=-3;i<=3;i++){
 }
 function drawMap(c){
  g.clearRect(0,0,390,390);g.save();g.translate(195,216);g.rotate(-c.yaw);g.scale(1.52,1.52);g.translate(-c.x,-c.z)
- if(c.traffic){
+ if(c.trip){
+  g.fillStyle='#222c3c';g.fillRect(c.x-190,c.z-190,380,380)
+  for(const kind of [3,2,1]){
+   for(const f of c.trip.near)if(f.kind===kind){
+    g.beginPath()
+    for(const [x,z] of f.pts)g.lineTo(x,z)
+    if(kind===1){g.strokeStyle='#98a5b8';g.lineWidth=Math.max(2,f.attr/4);g.stroke()}
+    else{g.fillStyle=kind===3?'#2287af':'#414c59';g.fill()}
+   }
+  }
+  g.beginPath()
+  const {atlas,guide}=c.trip
+  for(let i=Math.max(0,guide.index-60);i<Math.min(atlas.points.length,guide.index+60);i++){
+   g.lineTo(...atlas.points[i])
+  }
+  g.lineWidth=5;g.strokeStyle='#ceff36';g.stroke()
+ }else if(c.traffic){
   g.translate(c.x,c.z);g.scale(6,1.25);g.translate(-c.x,-c.z)
   g.fillStyle='#242e3e';g.fillRect(-7.4,c.z-210,20,420)
   g.fillStyle='#ffca44'
@@ -80,18 +96,41 @@ export function hud(c){
  $('points').textContent=c.points.toLocaleString('en-US')
  $('best').textContent='BEST  '+best.toLocaleString('en-US')
  $('timer').textContent=(c.map==='coast'?'LAP '+(c.laps+1):c.map==='city'?'CITY':'PARK')+'  /  '+fmt(c.elapsed)
- if(c.traffic){
+ if(c.trip){
+  const {guide,atlas}=c.trip
+  const remain=atlas.length-guide.s,away=guide.d>32,arrived=remain<24&&!away
+  const remaining=(remain/1000).toFixed(1)
+  $('score').firstElementChild.textContent=away?'FREE DRIVE':arrived?'ALEXANDRIA':'TO QAITBAY'
+  $('points').textContent=away?'EGYPT':remaining+' KM'
+  $('best').textContent=arrived?'MEDITERRANEAN SEA':'CAIRO / ALEX'
+  $('timer').textContent=fmt(c.elapsed)
+  const next=atlas.directions.find(t=>t.s>guide.s+4)
+  const current=atlas.directions.filter(t=>t.name&&t.s<=guide.s+4).at(-1)
+  const dist=away?guide.d:next?next.s-guide.s:remain
+  const dir=away?Math.atan2(guide.x-c.x,c.z-guide.z)-c.yaw:guide.yaw-c.yaw
+  const wrong=Math.cos(dir)<-.25
+  const symbol=away?['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(dir*4/Math.PI)+16)%8]:
+   wrong?'↩':next&&dist<350?({'left':'←','right':'→','uturn':'↩','slight right':'↗','slight left':'↖'}[next.turn]||'↑'):'↑'
+  $('direction').textContent=arrived?'✓':symbol+' '+(dist>999?(dist/1000).toFixed(1)+' km':Math.ceil(dist)+' m')
+  $('street').textContent=arrived?'وصلت لقلعة قايتباي':away?'للمسار · N':wrong?'ارجع لاتجاه الرحلة':
+   (dist<350&&next?.name||current?.name||'الإسكندرية').replace('طريق القاهرة, الاسكندرية الصحراوي','الصحراوي')
+ }else if(c.traffic){
   const t=c.traffic
   $('timer').textContent=(Math.max(0,-c.z)/1000).toFixed(2)+' KM'
   $('score').firstElementChild.textContent='OVERTAKES'
   $('points').textContent=t.passes
   $('best').textContent='SUNRISE  /  M4'
+ }else $('score').firstElementChild.textContent='DRIFT SCORE'
+ const flow=c.traffic??c.trip?.driver?.traffic
+ document.body.classList.toggle('inTraffic',!!flow)
+ if(flow){
+  const t=flow
   $('leftSignal').setAttribute('aria-pressed',String(t.signal===-1))
   $('rightSignal').setAttribute('aria-pressed',String(t.signal===1))
   $('horn').setAttribute('aria-pressed',String(t.horn>0))
   $('response').classList.toggle('blocked',t.blocked)
   $('response').textContent=t.blocked?'الحارة مشغولة':t.replyUntil>t.time?t.reply:t.signal?(t.signal===1?'إشارة يمين':'إشارة شمال'):t.request>0?'طلب مرور':''
- }else $('score').firstElementChild.textContent='DRIFT SCORE'
+ }
  $('speed').textContent=Math.round(c.speed*3.6).toString().padStart(3,'0')
  $('gear').textContent=c.gear<0?'R':(c.manual?'M':'D')+c.gear
  $('gearMode').textContent=c.manual?'يدوي':'أوتوماتيك'

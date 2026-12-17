@@ -30,6 +30,7 @@ export function newTraffic(){
  return t
 }
 export function indicate(c,side){
+ c=c.trip?.driver??c
  const t=c.traffic
  if(!t)return
  t.signal=t.signal===side?0:side
@@ -39,6 +40,7 @@ export function indicate(c,side){
  t.reply='';t.blocked=false
 }
 export function honk(c){
+ c=c.trip?.driver??c
  const t=c.traffic
  if(!t)return
  // Address one driver at the instant of the honk. A car that comes
@@ -207,6 +209,7 @@ export function advanceTraffic(c,dt,impact){
   const gap=c.z-d.z
   return Math.abs(gap)<9+Math.max(0,gap>0?-c.vz-d.v:d.v+c.vz)*1.8
  }))
+ if(t.openSides)return
  const half=1.02+Math.abs(Math.sin(c.yaw))*c.spec.wheelbase*.5
  if(c.x<edges[0]+half)impact(c,-1,0,edges[0]+half-c.x)
  if(c.x>edges[1]-half)impact(c,1,0,c.x-edges[1]+half)

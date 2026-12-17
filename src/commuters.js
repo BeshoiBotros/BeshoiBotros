@@ -48,8 +48,7 @@ export function commuters(scene,soft){
  const all=[...near,...distant,...plates,taxi,route,truckMark,shade,brake,amber,head],obj=new T.Object3D(),local=new T.Matrix4(),world=new T.Matrix4()
  function put(group,matrix){group.setMatrixAt(group.count++,matrix)}
  let center=0
- function vehicle(id,x,z,angle,stop,blink,driver){
-  const dist=Math.abs(z-center)
+ function vehicle(id,x,z,angle,stop,blink,driver,dist=Math.abs(z-center)){
   if(dist>370)return
   obj.position.set(x,0,z);obj.rotation.y=angle;obj.updateMatrix()
   const n=id%fleet.length,s=fleet[n],damage=driver?.damage
@@ -79,7 +78,7 @@ export function commuters(scene,soft){
     if(stop)lamp(brake,offset*side,s.light+.038,end+.074,van||truck?.132:.287,.049,.022)
     if(blink===side)lamp(amber,side*(s.width/2-.118),s.light,end+.081,.116,.073,.026)
    }
-   if(angle>2)lamp(head,.582*side,s.belt-.271,-end-.061,.358,.087,.04)
+   if(!driver&&angle>2)lamp(head,.582*side,s.belt-.271,-end-.061,.358,.087,.04)
   }
   if(close){
    if(!damage?.peak){
@@ -97,20 +96,24 @@ export function commuters(scene,soft){
    }
   }
  }
- return (p,t)=>{
+ return (p,t,atlas)=>{
   center=p.z
   for(const mesh of damaged.values())mesh.visible=false
   for(const group of all)group.count=0
   for(const d of t.vehicles){
    if(Math.abs(d.z-p.z)>385)continue
-   vehicle(d.id,d.x,d.z,-Math.atan2(d.vx,Math.max(9,d.v)),d.braking,t.time%.68<.37?d.signal:0,d)
+   const angle=-Math.atan2(d.vx,Math.max(9,d.v)),blink=t.time%.68<.37?d.signal:0
+   if(atlas){
+    const pos=atlas.at(-d.z)
+    vehicle(d.id,pos.x+(d.x-2)*Math.cos(pos.yaw),pos.z+(d.x-2)*Math.sin(pos.yaw),angle-pos.yaw,d.braking,blink,d,Math.abs(d.z-center))
+   }else vehicle(d.id,d.x,d.z,angle,d.braking,blink,d)
   }
   for(const [damage,mesh] of damaged){
    if(mesh.visible)continue
    scene.remove(mesh);mesh.geometry.dispose();damaged.delete(damage)
   }
   // Opposing traffic is physically separated by the concrete median.
-  for(let i=0;i<17;i++){
+  if(!atlas)for(let i=0;i<17;i++){
    const z=i*167.7+t.time*(22+i%9)
    vehicle(i+7,-11.2-(i%3)*4,z-900*Math.round((z-p.z)/900),Math.PI,false,0)
   }
