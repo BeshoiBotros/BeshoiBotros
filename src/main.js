@@ -227,7 +227,7 @@ async function setup(){
   car.flare.opacity=c.brake>.05||c.hand>.1?.99:c.map==='city'?.78:.46
   const aspect=camera.aspect,portrait=aspect<1
   if(!playing){
-   const dist=Math.max(1,(portrait?.985:1.59)/aspect)
+   const dist=Math.max(1,(portrait?1.18:1.59)/aspect)
    const eye=V(-4.65,1.49,6.61).multiplyScalar(dist)
    const target=portrait?V(0,.95,0):V(-.86,.986,-.65)
    camera.position.copy(p).add(eye.applyAxisAngle(V(0,1,0),orbit))
