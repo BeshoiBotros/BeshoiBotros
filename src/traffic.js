@@ -1,0 +1,171 @@
+import {clamp,approach} from './vehicles.js'
+
+// Coordinates are metres. The player travels towards negative Z. Traffic
+// decisions run at 10 Hz, with motion and contact resolved every physics tick.
+export const lanes=[-4,0,4,8],edges=[-7.4,12.6]
+const laneOf=x=>clamp(Math.round(x/4)+1,0,3)
+const pace=[31,27,24,21]
+const wraps=1080
+const rng=t=>(t.seed=Math.imul(t.seed,1664525)+1013904223>>>0)/4294967296
+
+function driver(t,id,lane,z){
+ const bias=rng(t)*5-2.5
+ return {id,lane,target:lane,x:lanes[lane],z,bias,v:pace[lane]+bias,
+  a:0,vx:0,signal:0,braking:false,delay:0,cooldown:0,yielding:0,passed:false}
+}
+export function newTraffic(){
+ const t={seed:461,vehicles:[],time:0,next:0,signal:0,blink:false,until:0,
+  horn:0,request:0,reply:'',replyUntil:0,passes:0}
+ for(let row=-5;row<=5;row++)for(let lane=0;lane<4;lane++){
+  const z=row===0?[-36,-64,-22,-47][lane]:-row*98-12-rng(t)*36
+  t.vehicles.push(driver(t,t.vehicles.length,lane,z))
+ }
+ return t
+}
+export function indicate(c,side){
+ const t=c.traffic
+ if(!t)return
+ t.signal=t.signal===side?0:side
+ t.from=laneOf(c.x)
+ t.to=t.from+t.signal
+ t.since=t.time;t.until=t.time+7;t.next=t.time
+ t.reply='';t.blocked=false
+}
+export function honk(c){
+ const t=c.traffic
+ if(!t)return
+ t.horn=.32;t.request=3.2;t.next=t.time
+}
+
+const occupies=(d,lane)=>d.lane===lane||d.target===lane
+function safe(t,c,d,lane){
+ if(lane<0||lane>3)return false
+ if(t.signal&&lane===t.to&&Math.abs(d.z-c.z)<85)return false
+ // Check closing speeds on both ends of the gap, including anyone
+ // already indicating into it. Reserve the gap for the whole manoeuvre.
+ function clearance(z,v){
+  const gap=d.z-z
+  return Math.abs(gap)>10+Math.max(0,gap>0?d.v-v:v-d.v)*2.2
+ }
+ if(Math.abs(c.x-lanes[lane])<2.7&&!clearance(c.z,-c.vz))return false
+ return t.vehicles.every(o=>o===d||!occupies(o,lane)||clearance(o.z,o.v))
+}
+function respond(t,text){
+ t.reply=text;t.replyUntil=t.time+1.35
+}
+function decide(t,c){
+ const here=laneOf(c.x),intent=t.signal&&t.to>=0&&t.to<4
+ const speed=-c.vz
+ let nearest=null,range=clamp(65+Math.max(0,speed-20)*3,80,190)
+ for(const d of t.vehicles){
+  const ahead=c.z-d.z
+  if(ahead>0&&ahead<range&&occupies(d,here)){nearest=d;range=ahead}
+ }
+ for(const d of t.vehicles){
+  const ahead=c.z-d.z,closing=speed-d.v
+  const merge=intent&&occupies(d,t.to)&&ahead>-65&&ahead<85
+  const leave=d===nearest&&(t.request>0||intent)
+  let goal=pace[d.target]+d.bias
+  let leader=Infinity,slow=0
+  function follow(gap,v){
+   if(gap>0&&gap<leader){leader=gap;slow=v}
+  }
+  for(const o of t.vehicles){
+   if(o!==d&&(occupies(o,d.lane)||occupies(o,d.target)))follow(d.z-o.z,o.v)
+  }
+  if(Math.min(Math.abs(c.x-lanes[d.lane]),Math.abs(c.x-lanes[d.target]))<2.15)follow(-ahead,speed)
+  if(merge&&ahead<=0){
+   // The adjacent follower opens a gap without slamming on the brakes.
+   goal=Math.max(0,Math.min(goal,speed+(-ahead-23)*.35))
+   if(ahead>-38)respond(t,'بيسيب لك مسافة')
+  }
+  // A new signal or fast approach may invalidate the gap before the
+  // wheels start to turn. Cancel while there is still room to wait.
+  if(d.signal&&d.x===lanes[d.lane]&&!safe(t,c,d,d.target)){
+   d.target=d.lane;d.signal=0;d.cooldown=.45;d.yielding=0
+  }
+  if(d.lane===d.target&&d.cooldown<=0){
+   const insist=leave||merge&&ahead>6&&closing>0
+   const overtake=leader<47&&slow<goal-2&&d.lane>0
+   const escape=ahead>12&&ahead<clamp(closing*2.3,24,85)&&closing>8&&occupies(d,here)
+   if(insist||overtake||escape){
+    const sides=intent&&insist?[-t.signal,t.signal]:overtake?[-1,1]:[1,-1]
+    const lane=sides.map(s=>d.lane+s).find(l=>safe(t,c,d,l)&&!(merge&&l===t.from))
+    if(lane!==undefined){
+     d.target=lane;d.signal=Math.sign(lane-d.lane)
+     d.delay=insist?.22:.48
+     if(insist){d.yielding=3;respond(t,'بيفتح لك الطريق')}
+    }else if(leave){
+     respond(t,'الحارة مشغولة')
+    }
+   }
+  }
+  if(d.signal&&leave)respond(t,'بيفتح لك الطريق')
+  if(merge&&ahead>0&&ahead<32&&d.target===d.lane)goal+=2
+  // Desired clearance grows with speed and positive closing velocity.
+  const gap=Math.max(.2,leader-4.65)
+  const wanted=2.5+Math.max(0,d.v*1.08+d.v*(d.v-slow)/5.8)
+  const free=clamp((goal-d.v)*.85,-3.5,2)
+  d.a=clamp(free-2*(wanted/gap)**2,-9,2)
+  d.braking=d.a<-.85
+ }
+}
+function recycle(t,c,d){
+ // Replace vehicles well outside the fog, on whichever end of the
+ // stream is empty. Never spawn a car in a reserved gap.
+ const z=c.z+(d.z>c.z?-1:1)*(wraps/2-3-rng(t)*26)
+ const gaps=lanes.map((_,l)=>t.vehicles.reduce((n,o)=>o===d||!occupies(o,l)?n:Math.min(n,Math.abs(z-o.z)),Infinity))
+ const lane=gaps[d.lane]>45?d.lane:gaps.indexOf(Math.max(...gaps))
+ Object.assign(d,driver(t,d.id,lane,z))
+}
+function contact(c,d,impact){
+ if(Math.abs(c.z-d.z)>5.4||Math.abs(c.x-d.x)>4)return
+ const sx=Math.sin(c.yaw),sz=-Math.cos(c.yaw)
+ // Closest points on the bumpers and centre of the player's body
+ // against the other vehicle's longitudinal capsule, in its moving frame.
+ for(const k of [-1,0,1]){
+  const x=c.x+sx*k*c.spec.wheelbase*.5,z=c.z+sz*k*c.spec.wheelbase*.5
+  const dx=d.x-x,dz=clamp(z,d.z-1.33,d.z+1.33)-z
+  const len=Math.hypot(dx,dz)
+  if(len>=1.86||len<1e-8)continue
+  c.vx-=d.vx;c.vz+=d.v
+  impact(c,dx/len,dz/len,1.86-len)
+  c.vx+=d.vx;c.vz-=d.v
+ }
+}
+export function advanceTraffic(c,dt,impact){
+ const t=c.traffic
+ t.time+=dt;t.horn=Math.max(0,t.horn-dt);t.request=Math.max(0,t.request-dt)
+ if(t.signal&&(t.time>t.until||(c.x-lanes[t.from])*t.signal>3.2))t.signal=0
+ t.blink=!!t.signal&&(t.time-t.since)%.7<.37
+ if(t.time>=t.next){decide(t,c);t.next=t.time+.1}
+ for(const d of t.vehicles){
+  if(Math.abs(d.z-c.z)>wraps/2){recycle(t,c,d);continue}
+  d.delay-=dt;d.cooldown-=dt;d.yielding-=dt
+  d.v=clamp(d.v+d.a*dt,0,36)
+  d.z-=d.v*dt
+  if(d.signal&&d.delay<=0){
+   const dx=lanes[d.target]-d.x
+   const desired=d.signal*Math.min(d.yielding>0?2.85:2.12,Math.sqrt(2*4.5*Math.abs(dx)))
+   d.vx=approach(d.vx,desired,dt*4.5)
+   d.x+=d.vx*dt
+   if((lanes[d.target]-d.x)*d.signal<=0){
+    d.lane=d.target;d.x=lanes[d.lane];d.vx=0;d.signal=0;d.cooldown=3
+   }
+  }
+  if(!d.passed&&d.z-c.z>5&&d.z-c.z<6&&-c.vz>d.v+1){
+   d.passed=true;t.passes++
+  }
+  contact(c,d,impact)
+ }
+ // The blind-spot warning takes precedence over a driver's willingness
+ // to yield. A turn indicator is not a guarantee of an open lane.
+ t.blocked=!!t.signal&&(t.to<0||t.to>3||t.vehicles.some(d=>{
+  if(!occupies(d,t.to))return false
+  const gap=c.z-d.z
+  return Math.abs(gap)<9+Math.max(0,gap>0?-c.vz-d.v:d.v+c.vz)*1.8
+ }))
+ const half=1.02+Math.abs(Math.sin(c.yaw))*c.spec.wheelbase*.5
+ if(c.x<edges[0]+half)impact(c,-1,0,edges[0]+half-c.x)
+ if(c.x>edges[1]-half)impact(c,1,0,c.x-edges[1]+half)
+}

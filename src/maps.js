@@ -3,7 +3,8 @@ export const GRID=104, HALF_ROAD=14, LIMIT=3*GRID+HALF_ROAD
 export const maps=[
  {id:'city',title:'NOVA CITY',label:'شوارع المدينة',radius:LIMIT,z:44},
  {id:'coast',title:'COSTA VERA',label:'ساحل فيرا',z:0},
- {id:'yard',title:'DRIFT PARK',label:'ساحة التدريب',radius:184,z:69}
+ {id:'yard',title:'DRIFT PARK',label:'ساحة التدريب',radius:184,z:69},
+ {id:'highway',title:'SUNRISE HIGHWAY',label:'الطريق السريع',z:0}
 ]
 export const pads=[[-50,-18],[50,-18],[0,88]]
 export const blocks=[]
@@ -11,6 +12,7 @@ for(let i=-3;i<3;i++)for(let j=-3;j<3;j++)blocks.push([(i+.5)*GRID,(j+.5)*GRID])
 export const junction=x=>Math.round(x/GRID)*GRID
 
 export function respawn(c){
+ if(c.map==='highway')return {x:0,z:c.z,yaw:0}
  if(c.map==='yard')return {x:0,z:69,yaw:0}
  const x=junction(c.x),z=junction(c.z)
  const vertical=Math.abs(c.x-x)<Math.abs(c.z-z)

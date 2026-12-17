@@ -2,6 +2,8 @@ import {GRID,LIMIT,pads,maps} from './maps.js'
 import {track} from './road.js'
 export const $=id=>document.getElementById(id)
 const paths={
+ arrow:'M2 12h20m-8-8 8 8-8 8',
+ horn:'M3 9h5l7-5v16l-7-5H3Zm5 6 2 6H6l-2-6M18 9q3 3 0 6M21 6q4 6 0 12',
  pin:'M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
  rush:'M20 5l-7 7 7 7M11 5l-7 7 7 7',
  left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',
@@ -30,7 +32,18 @@ for(let i=-3;i<=3;i++){
 }
 function drawMap(c){
  g.clearRect(0,0,390,390);g.save();g.translate(195,216);g.rotate(-c.yaw);g.scale(1.52,1.52);g.translate(-c.x,-c.z)
- if(c.map==='coast'){
+ if(c.traffic){
+  g.translate(c.x,c.z);g.scale(6,1.25);g.translate(-c.x,-c.z)
+  g.fillStyle='#242e3e';g.fillRect(-7.4,c.z-210,20,420)
+  g.fillStyle='#ffca44'
+  for(const x of [-6.3,10.5])g.fillRect(x,c.z-210,.19,420)
+  g.fillStyle='#ffffff99'
+  for(const x of [-2,2,6])for(let z=Math.floor(c.z/16)*16-208;z<c.z+210;z+=16)g.fillRect(x,z,.15,9)
+  for(const d of c.traffic.vehicles){
+   g.fillStyle=d.signal?'#ffb328':d.braking?'#ff513d':'#c0d5e1'
+   g.fillRect(d.x-.93,d.z-5,1.86,10)
+  }
+ }else if(c.map==='coast'){
   g.lineWidth=16;g.strokeStyle='#1a1923';g.stroke(path);g.lineWidth=10;g.strokeStyle='#ffffffdf';g.stroke(path)
   g.fillStyle='#ceff36';g.fillRect(-10,-2,20,4)
  }else{
@@ -67,6 +80,18 @@ export function hud(c){
  $('points').textContent=c.points.toLocaleString('en-US')
  $('best').textContent='BEST  '+best.toLocaleString('en-US')
  $('timer').textContent=(c.map==='coast'?'LAP '+(c.laps+1):c.map==='city'?'CITY':'PARK')+'  /  '+fmt(c.elapsed)
+ if(c.traffic){
+  const t=c.traffic
+  $('timer').textContent=(Math.max(0,-c.z)/1000).toFixed(2)+' KM'
+  $('score').firstElementChild.textContent='OVERTAKES'
+  $('points').textContent=t.passes
+  $('best').textContent='SUNRISE  /  M4'
+  $('leftSignal').setAttribute('aria-pressed',String(t.signal===-1))
+  $('rightSignal').setAttribute('aria-pressed',String(t.signal===1))
+  $('horn').setAttribute('aria-pressed',String(t.horn>0))
+  $('response').classList.toggle('blocked',t.blocked)
+  $('response').textContent=t.blocked?'الحارة مشغولة':t.replyUntil>t.time?t.reply:t.signal?(t.signal===1?'إشارة يمين':'إشارة شمال'):t.request>0?'طلب مرور':''
+ }else $('score').firstElementChild.textContent='DRIFT SCORE'
  $('speed').textContent=Math.round(c.speed*3.6).toString().padStart(3,'0')
  $('gear').textContent=c.gear<0?'R':(c.manual?'M':'D')+c.gear
  $('gearMode').textContent=c.manual?'يدوي':'أوتوماتيك'

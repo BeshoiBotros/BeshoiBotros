@@ -279,5 +279,10 @@ export function carModel(id){
  const shadow=mesh(root,new T.PlaneGeometry(2.86,5.57),new T.MeshBasicMaterial({map:shade,transparent:true,opacity:.89,depthWrite:false}),0,.023,0)
  shadow.rotation.x=-Math.PI/2
  if(bavarian)root.scale.set(sedan?.929:.918,1,spec.wheelbase/(2*axle))
- return {root,body,wheels,led,paint,flare}
+ const indicators=[],amber=new T.MeshBasicMaterial({color:0xffa009,toneMapped:false})
+ for(const side of [-1,1])for(const rear of [true,false]){
+  const lamp=box(amber,side*.785,rear?.745:.655,rear?(bavarian?2.453:2.46):-2.465,.243,.058,.028,.013)
+  lamp.userData.side=side;lamp.visible=false;indicators.push(lamp)
+ }
+ return {root,body,wheels,led,paint,flare,indicators}
 }

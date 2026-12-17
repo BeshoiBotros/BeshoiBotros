@@ -135,3 +135,33 @@ dialog p{margin:.65em 0}
  #shifter button{height:35px}
  #shiftAlert:not(:empty){bottom:32%;right:104%;font-size:11px}
 }
+body:not([data-map=highway]) :is(#roadControls,.highwayKey){display:none}
+#roadControls{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);text-align:center}
+#roadControls div{display:flex;gap:7px}
+#roadControls button{pointer-events:auto;background:#101625d9;border-radius:7px;gap:7px;font:700 14px var(--tech);height:46px;width:68px}
+#roadControls #horn{width:75px}
+#roadControls button:hover{color:var(--lime)}
+#roadControls button[aria-pressed=true]{background:#ffc130;color:#151621;border-color:#ffdb85}
+#leftSignal i{transform:rotate(180deg)}
+#response:not(:empty){display:inline-block;white-space:nowrap;padding:4px 13px;margin-bottom:7px;color:white;background:#101625d9;border-radius:5px;font-size:14px}
+@media(max-width:760px),(pointer:coarse){
+ #roadControls{bottom:calc(7% + clamp(66px,10vw,105px))}
+ #roadControls button,#roadControls #horn{width:48px;height:40px;font-size:0;gap:0}
+}
+@media(max-width:675px){
+ #roadControls{bottom:auto;top:16%}
+ #roadControls #response{position:absolute;top:105%;left:50%;transform:translateX(-50%)}
+ #combo{top:27%}
+}
+@media(max-width:370px){#venues button{min-width:20vw;font-size:12px}}
+@media(orientation:landscape) and (max-width:675px){
+ #roadControls{left:4vw;top:28%;transform:none}
+ #roadControls #response{font-size:11px}
+}
+#response.blocked:not(:empty){background:#8c3014;color:#fff4cf}
+body[data-map="highway"][data-state="menu"] #shade{background:linear-gradient(90deg,#030817a8,transparent 52%),linear-gradient(0deg,#020617bb,transparent 33%)}
+@media (orientation:landscape) and (max-width:960px) and (min-width:580px){
+ body[data-map=highway] #roadControls{left:45%;bottom:5%;top:auto;transform:translateX(-50%)}
+ #roadControls #response{position:static;transform:none;margin-bottom:4px;font-size:12px}
+ #roadControls button,#roadControls #horn{width:46px;height:40px;font-size:0;gap:0}
+}

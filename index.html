@@ -15,6 +15,7 @@
   <button data-mapid="city">المدينة</button>
   <button data-mapid="coast">الساحل</button>
   <button data-mapid="yard">التدريب</button>
+  <button data-mapid="highway">السريع</button>
  </div>
  <div id="modes" role="group" aria-label="مساعدة القيادة">
   <button data-mode="road" title="تحكم بالثبات والجر">ثبات كامل</button>
@@ -39,6 +40,14 @@
   <button data-shift="toggle" id="gearMode" title="تبديل الفتيس بين يدوي وأوتوماتيك (T)">أوتوماتيك</button>
  </div>
  <div id="shiftAlert" dir="rtl" role="status"></div></div>
+ <div id="roadControls">
+  <span id="response" dir="rtl"></span>
+  <div>
+   <button id="leftSignal" title="إشارة شمال (Z)" aria-label="إشارة شمال"><i data-icon="arrow"></i>Z</button>
+   <button id="horn" title="كلاكس (H)" aria-label="كلاكس"><i data-icon="horn"></i>H</button>
+   <button id="rightSignal" title="إشارة يمين (X)" aria-label="إشارة يمين">X<i data-icon="arrow"></i></button>
+  </div>
+ </div>
  <div id="touch"><div><button data-key="ArrowLeft"><i data-icon="left"></i></button><button data-key="ArrowRight"><i data-icon="right"></i></button></div>
  <div><button data-key="Space">دريفت</button><button data-key="ArrowDown"><i data-icon="brake"></i></button><button data-key="ArrowUp"><i data-icon="gas"></i></button></div></div>
 </div>
@@ -58,8 +67,10 @@
   <div>اختيار الغيار <kbd>1 – 8</kbd></div><div>يدوي أو أوتوماتيك <kbd>T</kbd></div>
   <div>فرامل اليد <kbd>Space</kbd></div><div>الكاميرا <kbd>C</kbd></div>
   <div>تبديل المساعدة <kbd>V</kbd></div><div>تحكم أخف <kbd>Shift</kbd></div>
+  <div class="highwayKey">شمال أو يمين <kbd>Z / X</kbd></div><div class="highwayKey">كلاكس <kbd>H</kbd></div>
   <div>العودة للطريق <kbd>R</kbd></div><div>إيقاف مؤقت <kbd>Esc</kbd></div>
  </div>
+ <p class="highwayKey">الإشارة بتطلب مساحة في الحارة اللي هتدخلها. الكلاكس بيطلب من العربية اللي قدامك تفسح لك لو فيه مكان. مع يد اللعب استخدم الأسهم الجانبية وزر B.</p>
  <p>خفّف البنزين واضغط 2 لتثبيت الغيار الثاني قبل المنعطف. أي نقلة يدوية تثبّت الغيار حتى تغيّره أو تضغط T. لو دوران المحرك هيزيد عن الحد، خفّف السرعة وحاول تاني. للرجوع اضغط الفرامل مرة أخرى بعد التوقف.</p>
  <p>مع يد اللعب استخدم العصا اليسرى والزنادين، وA لفرامل اليد، وLB لغيار أقل وRB لأعلى وY لتبديل وضع الفتيس.</p>
  <div class="actions"><button id="resume" class="primary">متابعة</button><button id="exit">السيارة والخريطة</button></div>

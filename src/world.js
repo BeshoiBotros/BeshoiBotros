@@ -12,7 +12,7 @@ function noise(x,z){
 function hills(x,z){
  return noise(x*.007,z*.007)*79+noise(x*.021,z*.021)*23+noise(x*.075,z*.075)*7+noise(x*.217,z*.217)*2
 }
-function trees(){
+export function trees(){
  const tex=canvas(512,1024,(g,w,h)=>{
   g.translate(256,h)
   g.fillStyle='#30251e';g.beginPath();g.moveTo(-11,0);g.lineTo(0,-1010);g.lineTo(11,0);g.fill()
@@ -32,7 +32,7 @@ function trees(){
  })
  return new T.MeshLambertMaterial({map:tex,alphaTest:.46,side:T.DoubleSide})
 }
-function instances(scene,geo,material,poses,shadows=true){
+export function instances(scene,geo,material,poses,shadows=true){
  if(!poses.length)return
  const obj=new T.InstancedMesh(geo,material,poses.length),dummy=new T.Object3D()
  poses.forEach(([x,y,z,ax,ay,az,sx,sy,sz,tint],i)=>{

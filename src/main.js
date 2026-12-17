@@ -1,3 +1,5 @@
+import {highway} from './highway.js'
+import {indicate,honk} from './traffic.js'
 import * as T from 'three'
 import {RGBELoader} from 'three/addons/loaders/RGBELoader.js'
 import {district} from './district.js'
@@ -36,7 +38,7 @@ async function setup(){
   if(car)scene.remove(car.root)
   if(!worlds[venue]){
    const stage=new T.Scene()
-   const update=id==='coast'?world(stage,maps,soft):district(stage,id,maps,soft)
+   const update=id==='highway'?highway(stage,maps,soft):id==='coast'?world(stage,maps,soft):district(stage,id,maps,soft)
    if(soft||innerWidth<800)stage.traverse(o=>{
     if(o.isDirectionalLight)o.shadow.mapSize.set(1024,1024)
     if(o.isInstancedMesh&&o.material.alphaTest)o.castShadow=false
@@ -70,7 +72,15 @@ async function setup(){
   pressed.clear();touch.clear()
   document.querySelectorAll('.down').forEach(b=>b.classList.remove('down'))
  }
+ function rollingStart(){
+  if(c.traffic){
+   c.gear=4
+   c.speed=80/3.6
+   c.vz=-c.speed
+  }
+ }
  function start(){
+  rollingStart()
   playing=true;paused=false;document.body.dataset.state='drive'
   clearInput();resize();audio.play();last=performance.now();acc=0
  }
@@ -85,8 +95,14 @@ async function setup(){
  }
  function recover(){
   const {index,points,distance,elapsed,laps,lastLap}=c
+  const passes=c.traffic?.passes
   const pos=c.map==='coast'?{}:respawn(c)
   reset(c,c.spec,index,c.map);Object.assign(c,{points,distance,elapsed,laps,lastLap},pos);yaw=c.yaw
+  if(c.traffic){
+   for(const d of c.traffic.vehicles)d.z+=c.z
+   c.traffic.passes=passes
+   rollingStart()
+  }
   effects(c,0,true)
  }
  function switchAudio(){
@@ -113,6 +129,9 @@ async function setup(){
  function cycleMode(){setMode(modes[(modes.indexOf(c.mode)+1)%modes.length])}
  for(const el of document.querySelectorAll('[data-mode]'))el.onclick=()=>setMode(el.dataset.mode)
  $('stability').onclick=cycleMode
+ $('leftSignal').onclick=()=>indicate(c,-1)
+ $('rightSignal').onclick=()=>indicate(c,1)
+ $('horn').onclick=()=>honk(c)
  for(const button of document.querySelectorAll('[data-shift]')){
   const command=button.dataset.shift
   button.onclick=()=>shiftGear(c,Number(command)||command)
@@ -139,13 +158,16 @@ async function setup(){
   if(k==='KeyF')fullscreen()
   if(k==='Escape'){e.preventDefault();panel();return}
   if(!playing){
-   if(['Digit1','Digit2','Digit3'].includes(k))setMap(+k.slice(-1)-1)
+   if(['Digit1','Digit2','Digit3','Digit4'].includes(k))setMap(+k.slice(-1)-1)
    if(k==='ArrowRight'||k==='KeyD')select(selected+1)
    if(k==='ArrowLeft'||k==='KeyA')select(selected-1)
    if(k==='Enter'&&(!document.activeElement.matches('button:focus-visible')||document.activeElement.matches('#next,#prev'))||k==='KeyW'||k==='ArrowUp'){e.preventDefault();start()}
   }else{
    if(k==='Space')e.preventDefault()
    if(k==='KeyR')recover()
+   if(k==='KeyZ')indicate(c,-1)
+   if(k==='KeyX')indicate(c,1)
+   if(k==='KeyH')honk(c)
    if(k==='KeyQ')shiftGear(c,'down')
    if(k==='KeyE')shiftGear(c,'up')
    if(k==='KeyT')shiftGear(c,'toggle')
@@ -174,6 +196,7 @@ async function setup(){
    hub.rotation.y=-wheel.angle
    rim.rotation.x=-wheel.rotation
   }
+  for(const lamp of car.indicators)lamp.visible=!!c.traffic?.blink&&c.traffic.signal===lamp.userData.side
   car.flare.opacity=c.brake>.05||c.hand>.1?.99:c.map==='city'?.78:.46
   const aspect=camera.aspect,portrait=aspect<1
   if(!playing){
@@ -215,9 +238,13 @@ async function setup(){
   try{pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.mapping==='standard')}catch{}
   const buttons=pad?.buttons
   const shifts=(buttons?.[4]?.pressed?1:0)|(buttons?.[5]?.pressed?2:0)|(buttons?.[3]?.pressed?4:0)
-  const tapped=shifts&~padShifts
-  padShifts=shifts
-  if(playing&&tapped)shiftGear(c,tapped&4?'toggle':tapped&1?'down':'up')
+  const signals=(buttons?.[14]?.pressed?8:0)|(buttons?.[15]?.pressed?16:0)|(buttons?.[1]?.pressed?32:0)
+  const tapped=(shifts|signals)&~padShifts
+  padShifts=shifts|signals
+  if(playing&&(tapped&8))indicate(c,-1)
+  if(playing&&(tapped&16))indicate(c,1)
+  if(playing&&(tapped&32))honk(c)
+  if(playing&&(tapped&7))shiftGear(c,tapped&4?'toggle':tapped&1?'down':'up')
   const axis=pad?.axes[0]||0
   const analog=Math.sign(axis)*Math.max(0,Math.abs(axis)-.08)/.92
   return {
