@@ -1,3 +1,5 @@
+import {vehicleSpec} from './fleet.js'
+import {damageState,secondary} from './collision.js'
 import {clamp,approach} from './vehicles.js'
 
 // Coordinates are metres. The player travels towards negative Z. Traffic
@@ -10,7 +12,7 @@ const rng=t=>(t.seed=Math.imul(t.seed,1664525)+1013904223>>>0)/4294967296
 
 function driver(t,id,lane,z){
  const bias=rng(t)*5-2.5
- return {id,lane,target:lane,x:lanes[lane],z,bias,v:pace[lane]+bias,
+ return {id,spec:vehicleSpec(id),damage:damageState(),recovery:0,lane,target:lane,x:lanes[lane],z,bias,v:pace[lane]+bias,
   a:0,vx:0,signal:0,braking:false,delay:0,cooldown:0,yielding:0,passed:false}
 }
 export function newTraffic(){
@@ -71,6 +73,7 @@ function decide(t,c){
  const here=laneOf(c.x),intent=t.request>0&&t.signal&&t.to>=0&&t.to<4
  const speed=-c.vz
  for(const d of t.vehicles){
+  if(d.recovery||d.damage.disabled)continue
   const ahead=c.z-d.z
   const leave=t.request>0&&d===t.recipient&&ahead>0&&occupies(d,here)
   const merge=intent&&occupies(d,t.to)&&ahead>-65&&ahead<=0
@@ -93,7 +96,7 @@ function decide(t,c){
   if(d.signal&&d.x===lanes[d.lane]&&!safe(t,c,d,d.target)){
    d.target=d.lane;d.signal=0;d.cooldown=.45;d.yielding=0
   }
-  if(d.lane===d.target&&d.cooldown<=0){
+  if(!d.recovery&&d.lane===d.target&&d.cooldown<=0){
    // Keep the traffic pattern predictable near the player. Distant
    // drivers can still pass each other independently.
    const overtake=Math.abs(ahead)>190&&leader<47&&slow<goal-2&&d.lane>0
@@ -130,22 +133,21 @@ function recycle(t,c,d){
 function contact(c,d,impact){
  if(Math.abs(c.z-d.z)>5.4||Math.abs(c.x-d.x)>4)return
  const sx=Math.sin(c.yaw),sz=-Math.cos(c.yaw)
- // The commuter bodies are 1.84 m wide. Allow for the wider Redeye
- // in narrow gaps and keep the capsule ends on the visible bumpers.
  const size=c.spec.size
  const radius=size?size[1]/2:.94
- const limit=radius+.92,arm=size?size[0]/2-radius:c.spec.wheelbase*.5
- // Closest points on the bumpers and centre of the player's body
- // against the other vehicle's longitudinal capsule, in its moving frame.
- for(const k of [-1,0,1]){
+ const limit=radius+d.spec.width/2,arm=size?size[0]/2-radius:c.spec.wheelbase*.5
+ const span=(d.spec.length-d.spec.width)/2
+ // Resolve the deepest contact once. Prefer the centre for a parallel
+ // sideswipe so a broad contact doesn't introduce an artificial spin.
+ let best=limit,normal
+ for(const k of [0,-1,1]){
   const x=c.x+sx*k*arm,z=c.z+sz*k*arm
-  const dx=d.x-x,dz=clamp(z,d.z-1.33,d.z+1.33)-z
+  const dx=d.x-x,dz=clamp(z,d.z-span,d.z+span)-z
   const len=Math.hypot(dx,dz)
-  if(len>=limit||len<1e-8)continue
-  c.vx-=d.vx;c.vz+=d.v
-  impact(c,dx/len,dz/len,limit-len)
-  c.vx+=d.vx;c.vz-=d.v
+  if(len>=best||len<1e-8)continue
+  best=len;normal=[dx/len,dz/len,k*arm]
  }
+ if(normal)impact(c,normal[0],normal[1],limit-best,normal[2],d)
 }
 export function advanceTraffic(c,dt,impact){
  const t=c.traffic
@@ -157,7 +159,20 @@ export function advanceTraffic(c,dt,impact){
  for(const d of t.vehicles){
   if(Math.abs(d.z-c.z)>wraps/2){recycle(t,c,d);continue}
   d.delay-=dt;d.cooldown-=dt;d.yielding-=dt
-  d.v=clamp(d.v+d.a*dt,0,36)
+  // After impact, let the car move under the impulse, then brake and
+  // settle into the closest lane. A wreck remains stopped until recycled.
+  if(d.recovery>0||d.damage.disabled){
+   d.recovery=Math.max(0,d.recovery-dt)
+   d.v=approach(d.v,0,dt*6)
+   d.braking=true
+   d.x=clamp(d.x+d.vx*dt,lanes[0],lanes[3])
+   d.vx=approach(d.vx,0,dt*8)
+   d.lane=d.target=laneOf(d.x)
+   d.signal=0
+   if(!d.recovery&&!d.damage.disabled&&Math.abs(lanes[d.lane]-d.x)>.001){
+    d.signal=Math.sign(lanes[d.lane]-d.x);d.delay=0
+   }
+  }else d.v=approach(d.v,clamp(d.v+d.a*dt,0,36),dt*9)
   d.z-=d.v*dt
   if(d.signal&&d.delay<=0){
    const dx=lanes[d.target]-d.x
@@ -174,6 +189,16 @@ export function advanceTraffic(c,dt,impact){
    d.passed=true;t.passes++
   }
   contact(c,d,impact)
+ }
+ // A struck vehicle can be pushed into the next car in the queue.
+ for(let i=0;i<t.vehicles.length;i++){
+  const a=t.vehicles[i]
+  if(!a.recovery&&!a.damage.disabled)continue
+  for(let j=0;j<t.vehicles.length;j++){
+   const b=t.vehicles[j]
+   if(i===j||j<i&&(b.recovery||b.damage.disabled))continue
+   secondary(a,b)
+  }
  }
  // The blind-spot warning takes precedence over a driver's willingness
  // to yield. A turn indicator is not a guarantee of an open lane.

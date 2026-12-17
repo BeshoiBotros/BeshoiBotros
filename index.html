@@ -27,7 +27,12 @@
  <div><button id="rotate" title="تدوير السيارة · G" aria-label="تدوير السيارة"><span id="model"></span><span class="spin">↻</span></button><div id="spec"></div><div id="pips"></div></div>
  <button id="next" aria-label="السيارة التالية"><i data-icon="right"></i></button></div>
 </div>
+<section id="inspection" hidden dir="rtl">
+ <div><small>APEX / BODYWORK</small><h2 id="damageTitle"></h2><p>اسحب لتدوير العربية</p></div>
+ <footer><button id="fix" class="primary">إصلاح وإعادة للطريق · R</button><button id="returnDrive">رجوع · B</button></footer>
+</section>
 <div id="hud">
+ <button id="damage" dir="rtl" hidden></button>
  <div id="driverPad" hidden aria-hidden="true"><span></span></div>
  <div id="score"><small>DRIFT SCORE</small><strong id="points">0</strong><span id="best"></span></div>
  <div id="combo"></div><div id="notice"></div>
@@ -53,7 +58,7 @@
  <div><button data-key="Space">دريفت</button><button data-key="ArrowDown"><i data-icon="brake"></i></button><button data-key="ArrowUp"><i data-icon="gas"></i></button></div></div>
 </div>
 <nav>
- <button class="ride" id="reset" title="إعادة السيارة إلى المسار (R)"><i data-icon="reset"></i></button>
+ <button class="ride" id="reset" title="إصلاح السيارة وإعادتها إلى المسار (R)"><i data-icon="reset"></i></button>
  <button class="ride" id="cam" title="الكاميرا (C) · داخل السيارة (I)" aria-label="تبديل الكاميرا"><i data-icon="cam"></i></button>
  <button class="home" id="help" title="التحكم"><i data-icon="pad"></i></button>
  <button id="sound" title="الصوت (M)"><i data-icon="sound"></i></button>
@@ -69,9 +74,10 @@
   <div>فرامل اليد <kbd>Space</kbd></div><div>الكاميرا أو المقصورة <kbd>C / I</kbd></div>
   <div>تبديل المساعدة <kbd>V</kbd></div><div>تحكم أخف <kbd>Shift</kbd></div>
   <div class="highwayKey">شمال أو يمين <kbd>Z / X</kbd></div><div class="highwayKey">كلاكس <kbd>H</kbd></div>
-  <div>العودة للطريق <kbd>R</kbd></div><div>إيقاف مؤقت <kbd>Esc</kbd></div>
+  <div>إصلاح وعودة <kbd>R</kbd></div><div>إيقاف مؤقت <kbd>Esc</kbd></div>
  </div>
  <p class="highwayKey">الإشارة بتحدد اتجاهك بس. الكلاكس بيطلب من أقرب عربية قدامك تفسح لك لو فيه مكان. مع يد اللعب استخدم الأسهم الجانبية وزر B.</p>
+ <p>بعد التصادم اضغط على مؤشر التلف أو B لفحص العربية، وR لإصلاحها وإعادتها للطريق. لو الخبطة عطّلت العربية، لازم تصلحها عشان تكمل.</p>
  <p>خفّف البنزين واضغط 2 لتثبيت الغيار الثاني قبل المنعطف. أي نقلة يدوية تثبّت الغيار حتى تغيّره أو تضغط T. لو دوران المحرك هيزيد عن الحد، خفّف السرعة وحاول تاني. للرجوع اضغط الفرامل مرة أخرى بعد التوقف.</p>
  <p>للتحكم التدريجي بالماوس أو اللمس، اضغط على الطريق واسحب يمين أو شمال للتوجيه، لفوق للبنزين ولتحت للفرامل. سيب السحب عشان ترفع رجلك وتسيب الدركسيون يرجع.</p>
  <p>مع يد اللعب استخدم العصا اليسرى والزنادين، وA لفرامل اليد، وLB لغيار أقل وRB لأعلى وY لتبديل وضع الفتيس.</p>

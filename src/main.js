@@ -1,3 +1,5 @@
+import {updateBody} from './crush.js'
+import {inspectionBay,damageLabel} from './inspection.js'
 import {driverPad} from './driver.js'
 import {createCockpit} from './cockpit.js'
 import {highway} from './highway.js'
@@ -52,8 +54,8 @@ async function setup(){
  }
  const models=[],c=reset(),pressed=new Set(),touch=new Map()
  let selected=3,car,playing=false,paused=false,mode=0,yaw=0,dirty=true,last=0,clock=0,acc=0,quality=1,frames=0,frameSum=0
- let padShifts=0,cockpit
- const stick=driverPad($('game'),$('driverPad'),()=>playing&&!paused)
+ let padShifts=0,cockpit,bay,inspecting=false
+ const stick=driverPad($('game'),$('driverPad'),()=>playing&&!paused&&!inspecting)
  const keys=key=>pressed.has(key)||Array.from(touch.values()).includes(key)
  function resize(){
   const cap=soft&&playing?870:2100*quality
@@ -97,6 +99,32 @@ async function setup(){
  function close(){
   $('panel').close();paused=false;last=performance.now();clearInput()
  }
+ const inspection=$('inspection')
+ function inspect(active){
+  inspecting=active
+  clearInput();last=performance.now();dirty=true
+  inspection.hidden=!active
+  document.body.classList.toggle('inspecting',active)
+  if(active){
+   bay??=inspectionBay()
+   bay.start(c.damage)
+   $('damageTitle').textContent=damageLabel(c.damage)
+   audio.update(c,false,false)
+  }
+ }
+ let dragStart
+ inspection.onpointerdown=e=>{
+  if(e.target.closest('button'))return
+  inspection.setPointerCapture(e.pointerId);dragStart=e.clientX
+ }
+ inspection.onpointermove=e=>{
+  if(!inspection.hasPointerCapture(e.pointerId))return
+  bay.turn((e.clientX-dragStart)*2*Math.PI/innerWidth)
+  dragStart=e.clientX;dirty=true
+ }
+ $('damage').onclick=()=>inspect(true)
+ $('returnDrive').onclick=()=>inspect(false)
+ $('fix').onclick=()=>{inspect(false);recover()}
  function recover(){
   const {index,points,distance,elapsed,laps,lastLap}=c
   const passes=c.traffic?.passes
@@ -176,6 +204,12 @@ async function setup(){
  window.addEventListener('keydown',e=>{
   if(e.repeat)return
   const k=e.code
+  if(inspecting){
+   if(k==='Escape'||k==='KeyB')inspect(false)
+   if(k==='KeyR')$('fix').click()
+   if(k==='ArrowLeft'||k==='ArrowRight'){bay.turn(k==='ArrowLeft'?-.36:.36);dirty=true}
+   return
+  }
   if(paused){
    if(k==='Escape'){e.preventDefault();close()}
    return
@@ -192,6 +226,7 @@ async function setup(){
    if(k==='Enter'&&(!document.activeElement.matches('button:focus-visible')||document.activeElement.matches('#next,#prev'))||k==='KeyW'||k==='ArrowUp'){e.preventDefault();start()}
   }else{
    if(k==='Space')e.preventDefault()
+   if(k==='KeyB'&&c.damage.peak){inspect(true);return}
    if(k==='KeyR')recover()
    if(k==='KeyZ')indicate(c,-1)
    if(k==='KeyX')indicate(c,1)
@@ -206,7 +241,7 @@ async function setup(){
   pressed.add(k)
  })
  window.addEventListener('keyup',e=>pressed.delete(e.code))
- window.addEventListener('blur',()=>{if(playing&&!paused)panel();clearInput()})
+ window.addEventListener('blur',()=>{if(playing&&!paused&&!inspecting)panel();clearInput()})
  $('panel').oncancel=e=>{e.preventDefault();close()}
  document.querySelectorAll('[data-key]').forEach(b=>{
   b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);touch.set(e.pointerId,b.dataset.key);b.classList.add('down')}
@@ -215,6 +250,12 @@ async function setup(){
  function draw(dt,u){
   const p=V(c.x,c.y,c.z),road=track[c.index]
   const grade=c.map!=='coast'?0:(track[wrap(c.index+1)].y-track[wrap(c.index-1)].y)/(2*ds)
+  if(car.state!==c.damage||car.revision!==c.damage.revision){
+   updateBody(car,c)
+   $('damage').hidden=!c.damage.peak
+   $('damage').dataset.severe=c.damage.peak>.57
+   $('damage').textContent=c.damage.peak?damageLabel(c.damage)+'  ·  فحص B  /  إصلاح R':''
+  }
   place(p,clock,c)
   car.root.position.copy(p)
   car.root.quaternion.setFromUnitVectors(V(0,1,0),V(-road.rz*grade,1,road.rx*grade).normalize())
@@ -318,6 +359,10 @@ async function setup(){
  function loop(time){
   requestAnimationFrame(loop)
   let dt=Math.min(.1,Math.max(0,time-last)/1000);last=time
+  if(inspecting){
+   if(dirty)bay.render(renderer,car,scene)
+   dirty=false;return
+  }
   if(paused||!playing&&!dirty)return
 
   const u=input()

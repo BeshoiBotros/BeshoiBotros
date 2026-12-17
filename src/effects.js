@@ -37,13 +37,27 @@ export class AudioBus{
   })
   let b=a.createBuffer(1,a.sampleRate*2,a.sampleRate),d=b.getChannelData(0)
   for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
+  this.noise=b
   const n=a.createBufferSource();n.buffer=b;n.loop=true;n.start()
   const filter=(f,q,g)=>{const t=a.createBiquadFilter();t.type='bandpass';t.frequency.value=f;t.Q.value=q;n.connect(t);t.connect(g);return t}
   this.tyre=filter(1050,8,this.squeal);filter(520,.78,this.air);this.pavement=filter(138,1.7,this.road)
  }
  update(c,gas,driving,inside=false){
   if(!this.ctx)return
-  let t=this.ctx.currentTime
+  const a=this.ctx,t=a.currentTime
+  if(driving&&c.damage.last&&this.lastHit!==c.damage.last){
+   this.lastHit=c.damage.last
+   const strength=Math.min(1,c.damage.last.change/20)
+   // A low thump and shorter, brighter tearing noise from the same impact.
+   for(const [hz,decay,volume] of [[135,.26,2.1],[1700,.16,.62]]){
+    const noise=a.createBufferSource(),filter=a.createBiquadFilter(),gain=a.createGain()
+    noise.buffer=this.noise;filter.type='bandpass';filter.frequency.value=hz
+    gain.gain.setValueAtTime(volume*strength,t)
+    gain.gain.exponentialRampToValueAtTime(.001,t+decay)
+    noise.connect(filter);filter.connect(gain);gain.connect(this.master)
+    noise.start(t);noise.stop(t+decay)
+   }
+  }
   const set=(param,value)=>param.setTargetAtTime(value,t,.038)
   set(this.master.gain,this.enabled&&driving?.55:0)
   set(this.rotor.frequency,c.rpm*.158)
@@ -56,7 +70,7 @@ export class AudioBus{
    set(level.gain,cylinders===c.spec.cylinders?1:0)
   }
   set(this.intake.frequency,(inside?.62:1)*(410+revs*810+load*1340))
-  set(this.engine.gain,.12+.15*revs+load*.39)
+  set(this.engine.gain,c.damage.disabled?0:.12+.15*revs+load*.39)
   set(this.pavement.frequency,96+Math.min(290,c.speed*4.2))
   set(this.road.gain,Math.min(1,c.speed/30)*(c.map==='city'?.23:.16))
   set(this.tyre.frequency,860+Math.sin(t*27)*36+Math.abs(c.slip)*230)
@@ -79,18 +93,54 @@ export function skidEffects(scene){
  geo.setAttribute('position',new T.BufferAttribute(buf,3).setUsage(T.DynamicDrawUsage))
  const marks=mesh(scene,geo,new T.MeshBasicMaterial({color:0x14121b,side:T.DoubleSide,transparent:true,opacity:.57,depthWrite:false}))
  marks.frustumCulled=false
- let head=0,index=0,last=null
+ // A small pool of glass, plastic and hot metal chips. Their launch
+ // velocity carries part of the pre-impact velocity into the debris.
+ const chips=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),48)
+ chips.frustumCulled=false;chips.count=0;scene.add(chips)
+ const chip=new T.Object3D(),pieces=Array.from({length:48},()=>({p:V(),v:V(),life:0}))
+ let head=0,index=0,last=null,previous=null
+ function debris(c,dt){
+  const hit=c.damage.last
+  if(hit&&hit!==previous){
+   previous=hit
+   for(let i=0;i<Math.min(48,hit.change*2);i++){
+    const f=pieces[i],hot=i%3===0
+    f.life=.29+Math.random()*.58
+    f.p.set(hit.x,c.y+.56,hit.z)
+    f.v.set(c.vx*.31-hit.nx*3+Math.random()*9-4.5,Math.random()*5,c.vz*.31-hit.nz*3+Math.random()*9-4.5)
+    f.color=hot?0xffb235:i%2?0x343945:0xc2d4e1
+   }
+  }
+  chips.count=0
+  for(const f of pieces){
+   if(f.life<=0)continue
+   f.life-=dt;f.v.y-=9.81*dt;f.p.addScaledVector(f.v,dt)
+   if(f.p.y<c.y){f.life=0;continue}
+   chip.position.copy(f.p);chip.scale.set(.023,.014,.095)
+   chip.rotation.set(f.life*21,f.v.x,f.life*7);chip.updateMatrix()
+   chips.setColorAt(chips.count,new T.Color(f.color))
+   chips.setMatrixAt(chips.count++,chip.matrix)
+  }
+  if(chips.count){chips.instanceMatrix.needsUpdate=true;chips.instanceColor.needsUpdate=true}
+ }
  return (c,dt,clear=false)=>{
   if(clear){
+   chips.count=0;pieces.forEach(f=>f.life=0);previous=null
    particles.forEach(s=>s.visible=false);buf.fill(0);geo.attributes.position.needsUpdate=true;last=null;return
   }
+  debris(c,dt)
   particles.forEach(s=>{
    if(!s.visible)return
    s.material.opacity-=dt*.37;s.position.y+=dt*.82;s.position.x+=dt*.66;s.scale.addScalar(dt*2.23)
    if(s.material.opacity<=0)s.visible=false
   })
-  if(c.speed<4||c.slide<.18){last=null;return}
   const sin=Math.sin(c.yaw),cos=Math.cos(c.yaw)
+  if(c.damage.disabled&&c.damage.front[1]>.56){
+   const s=particles[index++%particles.length]
+   s.visible=true;s.position.set(c.x+sin*1.48,c.y+.88,c.z-cos*1.48)
+   s.scale.setScalar(.47);s.material.opacity=.19
+  }
+  if(c.speed<4||c.slide<.18){last=null;return}
   const wheel=t=>{
    const x=c.x+cos*t-sin*c.spec.wheelbase*.5,z=c.z+sin*t+cos*c.spec.wheelbase*.5
    return V(x,(c.map==='coast'?locate(x,z,c.index).y:0)+.03,z)

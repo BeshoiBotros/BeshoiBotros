@@ -28,15 +28,15 @@ export function collide(c,impact){
  const half=c.spec.wheelbase*.5
  for(const offset of [-half,half]){
   const x=c.x+Math.sin(c.yaw)*offset,z=c.z-Math.cos(c.yaw)*offset
-  if(Math.abs(x)>limit)impact(c,Math.sign(x),0,Math.abs(x)-limit)
-  if(Math.abs(z)>limit)impact(c,0,Math.sign(z),Math.abs(z)-limit)
+  if(Math.abs(x)>limit)impact(c,Math.sign(x),0,Math.abs(x)-limit,Math.abs(Math.sin(c.yaw))<.025?0:offset)
+  if(Math.abs(z)>limit)impact(c,0,Math.sign(z),Math.abs(z)-limit,Math.abs(Math.cos(c.yaw))<.025?0:offset)
   if(c.map!=='city'||Math.max(Math.abs(x),Math.abs(z))>=GRID*3)continue
   const dx=x-junction(x),dz=z-junction(z),px=Math.abs(dx)-HALF_ROAD,pz=Math.abs(dz)-HALF_ROAD
   if(Math.min(px,pz)<-1.04)continue
   if(px<0&&pz<0){
    const r=Math.hypot(px,pz)
-   if(r<1.04)impact(c,-px*Math.sign(dx)/r,-pz*Math.sign(dz)/r,1.04-r)
-  }else if(px<pz)impact(c,Math.sign(dx),0,px+1.04)
-  else impact(c,0,Math.sign(dz),pz+1.04)
+   if(r<1.04)impact(c,-px*Math.sign(dx)/r,-pz*Math.sign(dz)/r,1.04-r,offset)
+  }else if(px<pz)impact(c,Math.sign(dx),0,px+1.04,offset)
+  else impact(c,0,Math.sign(dz),pz+1.04,offset)
  }
 }

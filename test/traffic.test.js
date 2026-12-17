@@ -84,7 +84,12 @@ test('impact with a slower car costs speed and resets the active drift chain',()
  const c=setup(35,[1,4.9,17])
  c.chain=30;c.grace=1
  run(c,8)
- assert.ok(c.crash>0&&c.speed<20)
+ const d=c.traffic.vehicles[0]
+ const velocity=(35*c.spec.mass+17*d.spec.mass)/(c.spec.mass+d.spec.mass)
+ assert.ok(c.crash>0&&Math.abs(c.speed-velocity)<1)
+ assert.ok(Math.abs(d.v-velocity)<1&&d.v>c.speed)
+ assert.equal(c.damage.side,'front')
+ assert.equal(d.damage.side,'rear')
  assert.equal(c.chain,0)
 })
 test('both highway edges are solid and there is no longitudinal barrier',()=>{
