@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {reset,specs,step} from '../src/physics.js'
-import {honk,indicate,lanes,edges} from '../src/traffic.js'
+import {honk,indicate,lanes,edges,advanceTraffic} from '../src/traffic.js'
 const dt=1/120
 function setup(speed,...vehicles){
  const c=reset({},specs[3],0,'highway')
@@ -133,3 +133,43 @@ for(const spec of specs.slice(3)){
   assert.ok(c.traffic.passes>=1)
  })
 }
+
+test('closing at 180 km/h does not ask a slower driver to move',()=>{
+ const c=setup(50,[1,52,23])
+ run(c,80)
+ const [d]=c.traffic.vehicles
+ assert.equal(d.target,1)
+ assert.equal(d.signal,0)
+ assert.equal(d.x,lanes[1])
+ assert.equal(c.traffic.reply,'')
+})
+test('indicator alone leaves the traffic pattern and follower speeds unchanged',()=>{
+ const scenario=()=>setup(27,[1,45,24],[2,-7,27])
+ const normal=scenario(),signal=scenario()
+ indicate(signal,1)
+ run(normal,120);run(signal,120)
+ assert.deepEqual(signal.traffic.vehicles,normal.traffic.vehicles)
+})
+test('one honk addresses only the nearest leader, even after it moves over',()=>{
+ const c=setup(36,[1,32,26],[1,70,27])
+ honk(c)
+ run(c,360)
+ const [first,next]=c.traffic.vehicles
+ assert.equal(first.lane,2)
+ assert.equal(next.lane,1)
+ assert.equal(next.target,1)
+ assert.equal(next.signal,0)
+})
+
+test('the widebody needs more side clearance than the coupe',()=>{
+ function touches(spec){
+  const c=setup(27,[1,0,27])
+  c.spec=spec
+  c.x=1.89
+  let touched=false
+  advanceTraffic(c,dt,()=>{touched=true})
+  return touched
+ }
+ assert.equal(touches(specs[3]),false)
+ assert.equal(touches(specs[5]),true)
+})

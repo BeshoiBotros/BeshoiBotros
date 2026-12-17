@@ -9,12 +9,19 @@ export const specs=[
  {name:'KAIRO GT',power:485,weight:1430,drive:'RWD',color:0xff2607,torque:598,band:[3000,5700],front:.51,muX:1.19},
  {name:'STRADA V8',power:590,weight:1580,drive:'RWD',color:0xffad08,torque:715,band:[2400,5600],cylinders:8,front:.54,muX:1.17,muY:1.07},
  {name:'NEBULA RS',power:420,weight:1310,drive:'AWD',color:0x287eff,torque:532,band:[2700,5500],front:.56,muX:1.12,muY:1.1},
- {name:'M4 COMPETITION',model:'G82',power:510,weight:1725,drive:'RWD',color:0xdfe8fa,torque:650,band:[2750,5500],
+ {name:'M4 COMPETITION',model:'G82',size:[4.794,1.887,1.393],power:510,weight:1725,drive:'RWD',color:0xdfe8fa,torque:650,band:[2750,5500],
   wheelbase:2.857,track:[1.617,1.605],front:.528,cg:.51,inertiaRadius:1.295,turning:12.2,cdA:.34*2.29,
   tyreRadius:.333,redline:7200,muX:1.4,muY:1.13},
- {name:'M5 COMPETITION',model:'F90',power:625,weight:1895,drive:'AWD',color:0x1e57ad,torque:750,band:[1800,5860],
+ {name:'M5 COMPETITION',model:'F90',size:[4.983,1.903,1.469],power:625,weight:1895,drive:'AWD',color:0x1e57ad,torque:750,band:[1800,5860],
   wheelbase:2.982,track:[1.625,1.594],front:.543,cg:.54,inertiaRadius:1.39,turning:12.6,cdA:.77,
-  tyreRadius:.346,redline:7200,cylinders:8,efficiency:.835,muX:1.205,muY:1.09}
+  tyreRadius:.346,redline:7200,cylinders:8,efficiency:.835,muX:1.205,muY:1.09},
+ {name:'HELLCAT REDEYE',model:'SRT',make:'Dodge',size:[5.017,1.989,1.461],power:797*745.699872/735.499,hp:797,
+  drive:'RWD',color:0xc60a11,weight:2048,torque:959,band:[4500,4500],redline:6500,cylinders:8,
+  wheelbase:2.951,track:[1.666,1.657],front:.567,cg:.538,inertiaRadius:1.401,turning:11.8,cdA:.868,
+  tyreRadius:.349,efficiency:.79,muX:1.38,muY:1.065,brakeGrip:1.115,top:326.7,final:2.62,
+  gears:[3.30,4.71,3.14,2.10,1.67,1.29,1,.84,.67],
+  // Interpolate the supercharged V8 curve around the published peaks.
+  curve:[[800,490],[1600,673],[2400,783],[3400,875],[4500,959],[5400,941],[6300,901],[6600,843]]}
 ].map(profile=>{
  const s={...base,...profile}
  s.mass=s.weight+75
@@ -26,7 +33,15 @@ export const specs=[
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 export const approach=(a,b,step)=>a+clamp(b-a,-step,step)
 
+export const powerLabel=s=>s.hp?s.hp+' HP':s.power+' PS'
+
 export function torqueAt(s,rpm){
+ if(s.curve){
+  let i=1
+  while(i<s.curve.length-1&&rpm>s.curve[i][0])i++
+  const [a,t]=s.curve[i-1],[b,u]=s.curve[i]
+  return Math.min(t+(u-t)*clamp((rpm-a)/(b-a),0,1),s.hp*745.699872*30/(Math.PI*Math.max(800,rpm)))
+ }
  const [start,end]=s.band
  const fill=.49+.51*clamp((rpm-800)/(start-800),0,1)
  const drop=1-.13*clamp((rpm-Math.max(end,6300))/(s.redline-6300),0,1)**2

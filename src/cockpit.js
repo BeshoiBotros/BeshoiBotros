@@ -1,3 +1,4 @@
+import {powerLabel} from './vehicles.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {canvas,mesh,V} from './car.js'
@@ -141,7 +142,7 @@ function navigation(g,c){
  g.font='bold 29px "Chakra Petch",sans-serif';g.fillStyle='#e8f4ff'
  g.fillText(document.getElementById('timer').textContent,31,211)
  g.font='bold 22px "Chakra Petch",sans-serif';g.fillStyle='#a6b2c6'
- g.fillText(c.spec.drive+'    /    '+c.spec.power+' PS',31,263)
+ g.fillText(c.spec.drive+'    /    '+powerLabel(c.spec),31,263)
 }
 
 function dashboard(root,trim,s,meters,navi){

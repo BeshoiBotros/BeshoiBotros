@@ -123,7 +123,7 @@ export function dynamics(c,u,dt,surface,slope){
    if(drive>allowable){drive=allowable;c.tc=true}
   }
   // Release more pressure at the rear to preserve lateral grip in trail braking.
-  const absLimit=Math.min(capX,load*1.205*mu)*Math.max(front?.6:.28,gripReserve)*.985
+  const absLimit=Math.min(capX,load*(s.brakeGrip??1.205)*mu)*Math.max(front?.6:.28,gripReserve)*.985
   if(demand>absLimit)c.abs=true
   const braking=Math.min(demand,absLimit)*r+hand*4300
   // Wheel dynamics run faster than chassis integration to resolve static

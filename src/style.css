@@ -215,3 +215,8 @@ body[data-camera=inside][data-state=drive] #shade{background:none}
  [data-camera=inside] #shifter #gearMode{width:16vw;font-size:10px}
  [data-camera=inside] #roadControls #horn{width:11vw}
 }
+#menu{touch-action:none}
+#rotate{height:auto;width:100%;border:0;background:none;gap:.55em}
+#rotate .spin{font:22px Arial;color:#d2fc45}
+#rotate:hover #model{color:#d2fc45}
+@media(max-width:480px){#spec{font-size:clamp(8px,2.35vw,10px);letter-spacing:.065em}}

@@ -10,6 +10,8 @@ export class AudioBus{
   this.master=a.createGain();this.master.connect(a.destination)
   const gain=()=>{const g=a.createGain();g.gain.value=0;g.connect(this.master);return g}
   this.engine=gain();this.squeal=gain();this.air=gain()
+  this.blower=gain()
+  this.rotor=a.createOscillator();this.rotor.connect(this.blower);this.rotor.start()
   this.horn=gain()
   for(const frequency of [405,510]){
    const tone=a.createOscillator()
@@ -31,6 +33,8 @@ export class AudioBus{
   let t=this.ctx.currentTime
   const set=(param,value)=>param.setTargetAtTime(value,t,.038)
   set(this.master.gain,this.enabled&&driving?.55:0)
+  set(this.rotor.frequency,c.rpm*.158)
+  set(this.blower.gain,c.spec.model==='SRT'?gas*.054*Math.min(1,c.rpm/4200):0)
   set(this.horn.gain,c.traffic?.horn>0?.37:0)
   for(const [osc,r] of this.voices)set(osc.frequency,c.rpm*c.spec.cylinders/240*r)
   set(this.engine.gain,(.035+gas*.073)*(c.shift>0?.61:1))

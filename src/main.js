@@ -7,7 +7,7 @@ import {district} from './district.js'
 import {maps as venues,respawn,junction,LIMIT,HALF_ROAD} from './maps.js'
 import {world} from './world.js'
 import {carModel,V} from './car.js'
-import {shiftGear} from './vehicles.js'
+import {shiftGear,powerLabel} from './vehicles.js'
 import {reset,specs,step,angle} from './physics.js'
 import {track,ds,wrap} from './road.js'
 import {AudioBus,skidEffects} from './effects.js'
@@ -65,7 +65,7 @@ async function setup(){
   car=models[selected]??=carModel(selected)
   scene.add(car.root);reset(c,specs[selected],0,venues[venue].id);yaw=c.yaw
   $('model').textContent=c.spec.name
-  $('spec').textContent=(c.spec.model?c.spec.model+'  ·  ':'')+c.spec.drive+'  ·  '+c.spec.power+' PS  ·  '+c.spec.torque+' NM'
+  $('spec').textContent=(c.spec.hp?'CHALLENGER  ·  ':c.spec.model?c.spec.model+'  ·  ':'')+c.spec.drive+'  ·  '+powerLabel(c.spec)+'  ·  '+c.spec.torque+' NM'
   $('pips').innerHTML=specs.map((_,i)=>'<b class="'+(selected===i?'active':'')+'"></b>').join('')
   dirty=true
  }
@@ -154,6 +154,21 @@ async function setup(){
   yaw=c.yaw
   if(mode===3)cockpit??=createCockpit(renderer,soft)
  }
+ // Orbit the parked model without changing the spawn direction.
+ let orbit=0,drag
+ const menu=$('menu')
+ menu.onpointerdown=e=>{
+  if(e.target.closest('button')||e.button!==0)return
+  drag={id:e.pointerId,x:e.clientX,angle:orbit}
+  menu.setPointerCapture(e.pointerId)
+ }
+ menu.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return
+  orbit=drag.angle+(e.clientX-drag.x)*Math.PI*2/innerWidth
+  dirty=true
+ }
+ menu.onlostpointercapture=()=>{drag=null}
+ $('rotate').onclick=()=>{orbit+=Math.PI;dirty=true}
  $('reset').onclick=recover
  $('cam').onclick=()=>setCamera([3,2,0,1][mode])
  window.addEventListener('keydown',e=>{
@@ -168,6 +183,7 @@ async function setup(){
   if(k==='KeyF')fullscreen()
   if(k==='Escape'){e.preventDefault();panel();return}
   if(!playing){
+   if(k==='KeyG')$('rotate').click()
    if(['Digit1','Digit2','Digit3','Digit4'].includes(k))setMap(+k.slice(-1)-1)
    if(k==='ArrowRight'||k==='KeyD')select(selected+1)
    if(k==='ArrowLeft'||k==='KeyA')select(selected-1)
@@ -213,8 +229,9 @@ async function setup(){
   if(!playing){
    const dist=Math.max(1,(portrait?.985:1.59)/aspect)
    const eye=V(-4.65,1.49,6.61).multiplyScalar(dist)
-   camera.position.copy(p).add(eye)
-   camera.lookAt(p.clone().add(portrait?V(0,.95,0):V(-.86,.986,-.65)))
+   const target=portrait?V(0,.95,0):V(-.86,.986,-.65)
+   camera.position.copy(p).add(eye.applyAxisAngle(V(0,1,0),orbit))
+   camera.lookAt(p.clone().add(target.applyAxisAngle(V(0,1,0),orbit)))
    camera.fov=36
   }else if(mode===3){
    const q=car.root.quaternion

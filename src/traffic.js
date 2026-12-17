@@ -15,7 +15,7 @@ function driver(t,id,lane,z){
 }
 export function newTraffic(){
  const t={seed:461,vehicles:[],time:0,next:0,signal:0,blink:false,until:0,
-  horn:0,request:0,reply:'',replyUntil:0,passes:0}
+  horn:0,request:0,recipient:null,reply:'',replyUntil:0,passes:0}
  for(let row=-5;row<=5;row++)for(let lane=0;lane<4;lane++){
   // Seed the first approaching vehicles within the rear and side mirrors.
   let z=row===0?[-36,-64,-22,-47][lane]:-row*98-12-rng(t)*36
@@ -36,13 +36,22 @@ export function indicate(c,side){
 export function honk(c){
  const t=c.traffic
  if(!t)return
+ // Address one driver at the instant of the honk. A car that comes
+ // into range later must not inherit this request.
+ const here=laneOf(c.x)
+ let range=clamp(65+Math.max(0,-c.vz-20)*3,80,190)
+ t.recipient=null
+ for(const d of t.vehicles){
+  const ahead=c.z-d.z
+  if(ahead>0&&ahead<range&&occupies(d,here)){t.recipient=d;range=ahead}
+ }
  t.horn=.32;t.request=3.2;t.next=t.time
 }
 
 const occupies=(d,lane)=>d.lane===lane||d.target===lane
 function safe(t,c,d,lane){
  if(lane<0||lane>3)return false
- if(t.signal&&lane===t.to&&Math.abs(d.z-c.z)<85)return false
+ if(t.request>0&&t.signal&&lane===t.to&&Math.abs(d.z-c.z)<85)return false
  // Check closing speeds on both ends of the gap, including anyone
  // already indicating into it. Reserve the gap for the whole manoeuvre.
  function clearance(z,v){
@@ -56,17 +65,12 @@ function respond(t,text){
  t.reply=text;t.replyUntil=t.time+1.35
 }
 function decide(t,c){
- const here=laneOf(c.x),intent=t.signal&&t.to>=0&&t.to<4
+ const here=laneOf(c.x),intent=t.request>0&&t.signal&&t.to>=0&&t.to<4
  const speed=-c.vz
- let nearest=null,range=clamp(65+Math.max(0,speed-20)*3,80,190)
  for(const d of t.vehicles){
   const ahead=c.z-d.z
-  if(ahead>0&&ahead<range&&occupies(d,here)){nearest=d;range=ahead}
- }
- for(const d of t.vehicles){
-  const ahead=c.z-d.z,closing=speed-d.v
-  const merge=intent&&occupies(d,t.to)&&ahead>-65&&ahead<85
-  const leave=d===nearest&&(t.request>0||intent)
+  const leave=t.request>0&&d===t.recipient&&ahead>0&&occupies(d,here)
+  const merge=intent&&occupies(d,t.to)&&ahead>-65&&ahead<=0
   let goal=pace[d.target]+d.bias
   let leader=Infinity,slow=0
   function follow(gap,v){
@@ -76,7 +80,7 @@ function decide(t,c){
    if(o!==d&&(occupies(o,d.lane)||occupies(o,d.target)))follow(d.z-o.z,o.v)
   }
   if(Math.min(Math.abs(c.x-lanes[d.lane]),Math.abs(c.x-lanes[d.target]))<2.15)follow(-ahead,speed)
-  if(merge&&ahead<=0){
+  if(merge){
    // The adjacent follower opens a gap without slamming on the brakes.
    goal=Math.max(0,Math.min(goal,speed+(-ahead-23)*.35))
    if(ahead>-38)respond(t,'بيسيب لك مسافة')
@@ -87,23 +91,22 @@ function decide(t,c){
    d.target=d.lane;d.signal=0;d.cooldown=.45;d.yielding=0
   }
   if(d.lane===d.target&&d.cooldown<=0){
-   const insist=leave||merge&&ahead>6&&closing>0
-   const overtake=leader<47&&slow<goal-2&&d.lane>0
-   const escape=ahead>12&&ahead<clamp(closing*2.3,24,85)&&closing>8&&occupies(d,here)
-   if(insist||overtake||escape){
-    const sides=intent&&insist?[-t.signal,t.signal]:overtake?[-1,1]:[1,-1]
-    const lane=sides.map(s=>d.lane+s).find(l=>safe(t,c,d,l)&&!(merge&&l===t.from))
+   // Keep the traffic pattern predictable near the player. Distant
+   // drivers can still pass each other independently.
+   const overtake=Math.abs(ahead)>190&&leader<47&&slow<goal-2&&d.lane>0
+   if(leave||overtake){
+    const sides=intent&&leave?[-t.signal,t.signal]:overtake?[-1,1]:[1,-1]
+    const lane=sides.map(s=>d.lane+s).find(l=>safe(t,c,d,l))
     if(lane!==undefined){
      d.target=lane;d.signal=Math.sign(lane-d.lane)
-     d.delay=insist?.14:.29
-     if(insist){d.yielding=3;respond(t,'بيفتح لك الطريق')}
+     d.delay=leave?.14:.29
+     if(leave){d.yielding=3;respond(t,'بيفتح لك الطريق')}
     }else if(leave){
      respond(t,'الحارة مشغولة')
     }
    }
   }
   if(d.signal&&leave)respond(t,'بيفتح لك الطريق')
-  if(merge&&ahead>0&&ahead<32&&d.target===d.lane)goal+=2
   // Desired clearance grows with speed and positive closing velocity.
   const gap=Math.max(.2,leader-4.65)
   const wanted=2.5+Math.max(0,d.v*1.08+d.v*(d.v-slow)/5.8)
@@ -118,26 +121,33 @@ function recycle(t,c,d){
  const z=c.z+(d.z>c.z?-1:1)*(wraps/2-3-rng(t)*26)
  const gaps=lanes.map((_,l)=>t.vehicles.reduce((n,o)=>o===d||!occupies(o,l)?n:Math.min(n,Math.abs(z-o.z)),Infinity))
  const lane=gaps[d.lane]>45?d.lane:gaps.indexOf(Math.max(...gaps))
+ if(t.recipient===d)t.recipient=null
  Object.assign(d,driver(t,d.id,lane,z))
 }
 function contact(c,d,impact){
  if(Math.abs(c.z-d.z)>5.4||Math.abs(c.x-d.x)>4)return
  const sx=Math.sin(c.yaw),sz=-Math.cos(c.yaw)
+ // The commuter bodies are 1.84 m wide. Allow for the wider Redeye
+ // in narrow gaps and keep the capsule ends on the visible bumpers.
+ const size=c.spec.size
+ const radius=size?size[1]/2:.94
+ const limit=radius+.92,arm=size?size[0]/2-radius:c.spec.wheelbase*.5
  // Closest points on the bumpers and centre of the player's body
  // against the other vehicle's longitudinal capsule, in its moving frame.
  for(const k of [-1,0,1]){
-  const x=c.x+sx*k*c.spec.wheelbase*.5,z=c.z+sz*k*c.spec.wheelbase*.5
+  const x=c.x+sx*k*arm,z=c.z+sz*k*arm
   const dx=d.x-x,dz=clamp(z,d.z-1.33,d.z+1.33)-z
   const len=Math.hypot(dx,dz)
-  if(len>=1.86||len<1e-8)continue
+  if(len>=limit||len<1e-8)continue
   c.vx-=d.vx;c.vz+=d.v
-  impact(c,dx/len,dz/len,1.86-len)
+  impact(c,dx/len,dz/len,limit-len)
   c.vx+=d.vx;c.vz-=d.v
  }
 }
 export function advanceTraffic(c,dt,impact){
  const t=c.traffic
  t.time+=dt;t.horn=Math.max(0,t.horn-dt);t.request=Math.max(0,t.request-dt)
+ if(!t.request)t.recipient=null
  if(t.signal&&(t.time>t.until||(c.x-lanes[t.from])*t.signal>3.2))t.signal=0
  t.blink=!!t.signal&&(t.time-t.since)%.7<.37
  if(t.time>=t.next){decide(t,c);t.next=t.time+.1}
