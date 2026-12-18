@@ -106,3 +106,9 @@
 
 - [2019 Dodge Challenger brochure](https://www.auto-brochures.com/makes/Dodge/Challenger/Dodge_US%20Challenger_2019.pdf)
 - [Car and Driver, 2019 Challenger SRT Hellcat Redeye Widebody](https://www.caranddriver.com/reviews/a22666271/2019-dodge-challenger-srt-hellcat-redeye-first-drive/)
+
+## Falcon X1
+
+This is a fictional turbine-assisted AWD concept. On the ground it uses the four-contact tyre model and eight-speed transmission with a 1,000 km/h governor. From 32 to 58 m/s an additional 43 kN forward thrust blends in. Brake input cancels drive thrust and commands reverse thrust at high speed. High-speed steering input is reduced as speed increases. There is no simulation of transonic compressibility or tyre failure.
+
+For automatic flight, the car performs a six-second vertical lift to 310 m while turning to the direct bearing. Wheel retraction and wing extension follow the lift phase. It accelerates at 38 m/s² up to 343 m/s, holds that reference speed where distance permits, slows symmetrically, aligns with the chosen road and descends vertically. Journeys shorter than about 3.1 km use a triangular speed profile. Time compression advances the same trajectory. No aircraft aerodynamics, air traffic or flight-path collision detection is simulated.

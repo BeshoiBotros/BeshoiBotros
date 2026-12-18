@@ -1,3 +1,4 @@
+import {roadsideSpace} from './clearance.js'
 import * as T from 'three'
 import {instances} from './world.js'
 import {shell} from './commuter-body.js'
@@ -30,6 +31,7 @@ export function roadside(scene,atlas,m,tree,plant){
    const yaw=Math.atan2(u-x,v-z),len=Math.hypot(u-x,v-z)
    if(len>12||len<4)continue
    const mx=(x+u)/2,mz=(z+v)/2
+   if(![[x,z],[mx,mz],[u,v]].every(([a,b])=>roadsideSpace(atlas,a,b,.35)))continue
    for(const y of [.46,.66])strips.push([mx,y,mz,0,yaw,0,.16,.133,len+.08])
    posts.push([mx,.56,mz,0,yaw,0,.115,.35,len],[x,.38,z,0,yaw,0,.19,1.08,.17],[mx,.38,mz,0,yaw,0,.19,1.08,.17])
    if(s%24===0)eyes.push([x,.82,z,0,yaw,0,.21,.16,.19])
@@ -37,9 +39,9 @@ export function roadside(scene,atlas,m,tree,plant){
    const a=atlas.at(s)
    for(let k=0;k<4;k++){
     const d=12+3*Math.sin(s+k)+k*1.45,h=.27+.22*Math.sin(s*7+k)
-    blocks.push([a.x-d*Math.cos(a.yaw),.02,a.z-d*Math.sin(a.yaw),.2,s+k,.01,2*h,h,2.7*h])
+    if(roadsideSpace(atlas,a.x-d*Math.cos(a.yaw),a.z-d*Math.sin(a.yaw),1.35))blocks.push([a.x-d*Math.cos(a.yaw),.02,a.z-d*Math.sin(a.yaw),.2,s+k,.01,2*h,h,2.7*h])
    }
-   if(s%96===0)tree(trees,a.x-17*Math.cos(a.yaw),a.z-17*Math.sin(a.yaw),6.9+2*Math.sin(s),0,s)
+   if(s%96===0&&roadsideSpace(atlas,a.x-17*Math.cos(a.yaw),a.z-17*Math.sin(a.yaw),2.25))tree(trees,a.x-17*Math.cos(a.yaw),a.z-17*Math.sin(a.yaw),6.9+2*Math.sin(s),0,s)
   }
   instances(root,m.box,steel,strips)
   instances(root,m.box,m.steel,posts)
@@ -101,6 +103,7 @@ export function roadside(scene,atlas,m,tree,plant){
     const px=a+l*dx-d*dz,pz=b+l*dz+d*dx
     if((px-x)**2+(pz-z)**2>(vehicle?154**2:268**2))continue
     if(!clear(px,pz,vehicle?1.42:1.14))continue
+    if(![0,-1.2,1.2].every(k=>roadsideSpace(atlas,px+k*dx,pz+k*dz,vehicle?1.45:2.12)))continue
     reserve({left:px-4,top:pz-4,right:px+4,bottom:pz+4},1.5)
     if(vehicle){
      const pool=(px-x)**2+(pz-z)**2<65**2?nearby:parked
@@ -123,7 +126,9 @@ export function roadside(scene,atlas,m,tree,plant){
   parked.forEach((poses,i)=>instances(root,body[i],paint,poses,false))
   nearby.forEach((poses,i)=>instances(root,detailed[i],paint,poses))
  }
- return (p,t,desert)=>{
+ return (p,t,desert,air=false)=>{
+  root.visible=!air
+  if(air)return
   const key=[Math.floor(p.x/40),Math.floor(p.z/40),desert].join()
   if(key===last&&t.parked)return
   last=key

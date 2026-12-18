@@ -55,13 +55,13 @@ function normalTexture(){
 }
 export function sea(sky){
  return new T.ShaderMaterial({side:T.DoubleSide,uniforms:{time:{value:0},waves:{value:normalTexture()},hdr:{value:sky}},
- vertexShader:`varying vec3 pos;
+ vertexShader:`varying vec3 pos; varying float depth;
  void main(){
   pos=position+(modelMatrix[3].xyz-cameraPosition);
   vec4 viewPos=modelViewMatrix*vec4(position,1.);
-  gl_Position=projectionMatrix*viewPos;
+  depth=-viewPos.z;gl_Position=projectionMatrix*viewPos;
  }`,
- fragmentShader:`varying vec3 pos;
+ fragmentShader:`varying vec3 pos; varying float depth;
  uniform sampler2D waves;
  uniform sampler2D hdr;
  uniform float time;
@@ -84,9 +84,12 @@ export function sea(sky){
   vec3 c=mix(water,refl*vec3(.52,.78,1.),.11+.49*fresnel);
   c+=vec3(1.,.78,.47)*(pow(spec,2600.)*12.+pow(spec,125.)*.52);
   c+=smoothstep(.365,.46,slopes.y)*.44;
-  gl_FragColor=vec4(mix(c,vec3(.60,.65,.72),smoothstep(220.,590.,d)),1.);
+  float air=smoothstep(25.,285.,cameraPosition.y);
+  float fog=1.-exp(-pow(max(0.,depth)*.00134,2.));
+  gl_FragColor=vec4(mix(c,vec3(.60,.65,.72),smoothstep(220.,590.,d)*(1.-air)),1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.855,.812,.765),air*fog);
  }`})
 }
 
@@ -122,6 +125,7 @@ export function horizon(scene,assets){
  const ridge=new T.Mesh(hills,new T.MeshLambertMaterial({map,color:0xe5b881}))
  group.add(ridge)
  return (p,desert)=>{
+  group.visible=p.y<120
   group.position.set(p.x,0,p.z);ridge.visible=desert
   for(const panel of panels)panel.visible=!desert&&(p.z> -119000||panel.position.z>130)
  }

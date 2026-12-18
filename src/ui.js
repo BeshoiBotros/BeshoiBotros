@@ -2,6 +2,7 @@ import {GRID,LIMIT,pads,maps} from './maps.js'
 import {track} from './road.js'
 export const $=id=>document.getElementById(id)
 const paths={
+ plane:'M10.5 4a1.5 1.5 0 0 1 3 0l.5 5 8 5v2l-8-2-.5 5 2.5 2v1l-4-1-4 1v-1l2.5-2-.5-5-8 2v-2l8-5Z',
  arrow:'M2 12h20m-8-8 8 8-8 8',
  horn:'M3 9h5l7-5v16l-7-5H3Zm5 6 2 6H6l-2-6M18 9q3 3 0 6M21 6q4 6 0 12',
  pin:'M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
@@ -114,15 +115,24 @@ export function hud(c){
   $('direction').textContent=arrived?'✓':symbol+' '+(dist>999?(dist/1000).toFixed(1)+' km':Math.ceil(dist)+' m')
   $('street').textContent=arrived?'وصلت لقلعة قايتباي':away?'للمسار · N':wrong?'ارجع لاتجاه الرحلة':
    (dist<350&&next?.name||current?.name||'الإسكندرية').replace('طريق القاهرة, الاسكندرية الصحراوي','الصحراوي')
+  if(c.trip.landing?.until>c.elapsed){
+   $('direction').textContent='✓'
+   $('street').textContent=c.trip.landing.name
+  }
  }else if(c.traffic){
   const t=c.traffic
   $('timer').textContent=(Math.max(0,-c.z)/1000).toFixed(2)+' KM'
   $('score').firstElementChild.textContent='OVERTAKES'
   $('points').textContent=t.passes
-  $('best').textContent='SUNRISE  /  M4'
+  $('best').textContent='SUNRISE  /  '+(c.spec.aero?'X1':c.spec.model||c.spec.drive)
+  if(!t.vehicles.length&&c.spec.aero){
+   $('score').firstElementChild.textContent='FALCON X1'
+   $('points').textContent='1000'
+   $('best').textContent='KM/H  /  TARGET'
+  }
  }else $('score').firstElementChild.textContent='DRIFT SCORE'
  const flow=c.traffic??c.trip?.driver?.traffic
- document.body.classList.toggle('inTraffic',!!flow)
+ document.body.classList.toggle('inTraffic',!!flow?.vehicles.length)
  if(flow){
   const t=flow
   $('leftSignal').setAttribute('aria-pressed',String(t.signal===-1))

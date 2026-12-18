@@ -66,7 +66,7 @@ export function motor(a,destination,noise){
   if(key!==active){
    for(const {source} of playing)source.stop()
    playing=[];active=key;lastGear=c.gear;lastGas=boost=0
-   loadBank(key).catch(e=>{console.warn('Engine sample',e);cache.delete(key)})
+   if(key!=='X1')loadBank(key).catch(e=>{console.warn('Engine sample',e);cache.delete(key)})
   }
   const rpm=Math.max(620,c.rpm),mix=weights(rpm)
   const v8=key==='F90',supercharged=key==='SRT'
@@ -83,10 +83,10 @@ export function motor(a,destination,noise){
   set(output.frequency,(inside?.42:1)*(930+2300*rev+4900*load))
   set(bass.gain,(inside?4:1)+(supercharged?2:v8?1.4:0))
   set(vent.frequency,1350+boost*3500)
-  set(hiss,enabled?boost*(supercharged?.042:.111):0)
+  set(hiss,enabled&&c.spec.aero?.073+.22*boost:enabled?boost*(supercharged?.042:.111):0)
   for(const {ratio,osc,volume} of whine){
-   set(osc.frequency,rpm*(supercharged?.157:.29)*ratio,.018)
-   set(volume,enabled?(supercharged?.099*boost**.8:.012*boost)*(ratio===1?1:ratio<1?.28:.33):0)
+   set(osc.frequency,rpm*(c.spec.aero?.079:supercharged?.157:.29)*ratio,.018)
+   set(volume,enabled?(c.spec.aero?.026+boost*.045:supercharged?.099*boost**.8:.012*boost)*(ratio===1?1:ratio<1?.28:.33):0)
   }
   if(enabled&&rev>.38){
    if(lastGas>.42&&gas<=.42){

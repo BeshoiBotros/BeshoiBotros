@@ -113,7 +113,7 @@ export function commuters(scene,soft){
    scene.remove(mesh);mesh.geometry.dispose();damaged.delete(damage)
   }
   // Opposing traffic is physically separated by the concrete median.
-  if(!atlas)for(let i=0;i<17;i++){
+  if(!atlas&&t.vehicles.length)for(let i=0;i<17;i++){
    const z=i*167.7+t.time*(22+i%9)
    vehicle(i+7,-11.2-(i%3)*4,z-900*Math.round((z-p.z)/900),Math.PI,false,0)
   }

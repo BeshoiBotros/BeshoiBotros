@@ -1,3 +1,5 @@
+import {planner,airHud} from './planner.js'
+import {advanceFlight} from './flight.js'
 import {Atlas,stops,locateTrip} from './atlas.js'
 import {egyptAssets} from './egypt-materials.js'
 import {egypt} from './egypt.js'
@@ -83,8 +85,8 @@ async function setup(){
  }
  const models=[],c=reset(),pressed=new Set(),touch=new Map()
  let selected=3,car,playing=false,paused=false,mode=0,yaw=0,dirty=true,last=0,clock=0,acc=0,quality=1,frames=0,frameSum=0
- let padShifts=0,cockpit,bay,inspecting=false
- const stick=driverPad($('game'),$('driverPad'),()=>playing&&!paused&&!inspecting)
+ let emptyLane=true,flightCamera=0,padShifts=0,cockpit,bay,inspecting=false
+ const stick=driverPad($('game'),$('driverPad'),()=>playing&&!paused&&!inspecting&&!c.flight)
  const keys=key=>pressed.has(key)||Array.from(touch.values()).includes(key)
  function resize(){
   const cap=soft&&playing?870:2100*quality
@@ -94,12 +96,16 @@ async function setup(){
  }
  function select(n){
   selected=(n+specs.length)%specs.length
+  c.flight=null;document.body.classList.remove('airborne')
+  document.body.classList.toggle('x1',!!specs[selected].aero)
+  $('falcon').lastElementChild.textContent=specs[selected].aero&&venue===4?'وجهة الطيران':'FALCON X1'
   if(car)scene.remove(car.root)
   car=models[selected]??=carModel(selected)
   scene.add(car.root);reset(c,specs[selected],0,venues[venue].id);yaw=c.yaw
   if(c.map==='egypt')arrival(origin.value==='resume'?atlas.at(saved):atlas.spawn(+origin.value))
   $('model').textContent=c.spec.name
-  $('spec').textContent=(c.spec.hp?'CHALLENGER  ·  ':c.spec.model?c.spec.model+'  ·  ':'')+c.spec.drive+'  ·  '+powerLabel(c.spec)+'  ·  '+c.spec.torque+' NM'
+  if(c.spec.aero&&c.traffic&&emptyLane)c.traffic.vehicles=[]
+  $('spec').textContent=c.spec.aero?'AWD  ·  1000 KM/H  ·  MACH 1':(c.spec.hp?'CHALLENGER  ·  ':c.spec.model?c.spec.model+'  ·  ':'')+c.spec.drive+'  ·  '+powerLabel(c.spec)+'  ·  '+c.spec.torque+' NM'
   $('pips').innerHTML=specs.map((_,i)=>'<b class="'+(selected===i?'active':'')+'"></b>').join('')
   dirty=true
  }
@@ -109,6 +115,7 @@ async function setup(){
  }
  function rollingStart(){
   if(c.traffic){
+   if(c.spec.aero&&emptyLane){c.traffic.vehicles=[];return}
    c.gear=4
    c.speed=80/3.6
    c.vz=-c.speed
@@ -213,6 +220,49 @@ async function setup(){
   document.body.dataset.camera='outside'
   effects(c,0,true);select(selected);resize()
  }
+ const plan=planner(f=>{
+  if(!playing)start()
+  paused=false;clearInput();acc=0
+  reset(c,c.spec,0,'egypt')
+  arrival(f.start)
+  c.flight=f;f.rate=1;advanceFlight(c,0)
+  effects(c,0,true)
+  flightCamera=mode;setCamera(0)
+  document.body.classList.add('airborne')
+  airHud(c);last=performance.now()
+ },()=>{paused=false;clearInput();last=performance.now()})
+ async function chooseFlight(){
+  if(loading||c.flight||paused||viewing||inspecting)return
+  if(!c.spec.aero||!c.trip){
+   if(playing)return
+   if(!c.trip)await setMap(4)
+   if(c.trip)select(specs.findIndex(s=>s.aero))
+   return
+  }
+  clearInput();paused=true;audio.update(c,false,false);plan(atlas,c)
+ }
+ function land(abort=false){
+  const f=c.flight
+  if(!f)return
+  const elapsed=c.elapsed
+  c.flight=null
+  document.body.classList.remove('airborne')
+  reset(c,c.spec,0,'egypt')
+  arrival(abort?f.start:f.end)
+  c.elapsed=elapsed
+  c.trip.landing={name:abort?'رجعت لنقطة الإقلاع':'وصلت إلى '+f.name,until:elapsed+5}
+  clearInput();acc=0;setCamera(flightCamera)
+  effects(c,0,true);hud(c)
+ }
+ $('falcon').onclick=chooseFlight
+ $('abort').onclick=()=>land(true)
+ $('fast').onclick=()=>{c.flight.rate=c.flight.rate===1?5:c.flight.rate===5?15:1}
+ $('emptyLane').onclick=()=>{
+  emptyLane=!emptyLane
+  $('emptyLane').setAttribute('aria-pressed',String(emptyLane))
+  $('emptyLane').textContent=emptyLane?'طريق فاضي ✓':'مع المرور'
+  select(selected)
+ }
  $('sound').onclick=switchAudio;$('full').onclick=fullscreen
  function setCamera(n){
   mode=n
@@ -260,6 +310,7 @@ async function setup(){
  $('cam').onclick=()=>setCamera([3,2,0,1][mode])
  window.addEventListener('keydown',e=>{
   const k=e.code
+  if($('planner').open)return
   if(viewing){
    if(k==='ArrowRight'||k==='ArrowLeft')look+=k==='ArrowRight'?.09:-.09
    if(!e.repeat&&(k==='KeyL'||k==='Escape'))freeLook(false)
@@ -277,9 +328,11 @@ async function setup(){
    return
   }
   if(k==='KeyM')switchAudio()
-  if(k==='KeyV')cycleMode()
+  if(k==='KeyV'&&!c.flight)cycleMode()
   if(k==='KeyF')fullscreen()
   if(k==='Escape'){e.preventDefault();panel();return}
+  if(c.flight)return
+  if(k==='KeyP'){chooseFlight();return}
   if(!playing){
    if(k==='KeyG')$('rotate').click()
    if(['Digit1','Digit2','Digit3','Digit4','Digit5'].includes(k))setMap(+k.slice(-1)-1)
@@ -321,6 +374,7 @@ async function setup(){
    $('damage').textContent=c.damage.peak?damageLabel(c.damage)+'  ·  فحص B  /  إصلاح R':''
   }
   place(p,clock,c)
+  car.transform?.(c,clock,car.wheels)
   car.root.position.copy(p)
   car.root.quaternion.setFromUnitVectors(V(0,1,0),V(-road.rz*grade,1,road.rx*grade).normalize())
   car.root.rotateY(-c.yaw)
@@ -343,6 +397,15 @@ async function setup(){
    camera.position.copy(p).add(eye.applyAxisAngle(V(0,1,0),orbit))
    camera.lookAt(p.clone().add(target.applyAxisAngle(V(0,1,0),orbit)))
    camera.fov=36
+  }else if(c.flight){
+   const k=c.flight.pose.deploy,d=portrait?1.36:1
+   const forward=V(Math.sin(c.yaw),0,-Math.cos(c.yaw))
+   camera.position.copy(p).addScaledVector(forward,-(6.55+3.4*k)*d)
+   camera.position.y+=(2.45+4.25*k)*d
+   const target=p.clone().addScaledVector(forward,2.5+k*3)
+   target.y+=.73-1.6*k
+   camera.lookAt(target)
+   camera.fov=(portrait?76:55)+10*c.speed/343
   }else if(viewing){
    const point=c.trip.guide.s>223510&&c.trip.guide.d<65
    const x=point?-126701:c.x,z=point?-132433:c.z
@@ -396,6 +459,7 @@ async function setup(){
    camera.rotateZ(c.roll*(mode===2?.84:.17))
    camera.fov=(mode===0?56:mode===1?58:69)+Math.min(5,c.speed*.12)+(portrait?16:0)
   }
+  camera.near=c.flight?1.2:.07
   camera.updateProjectionMatrix()
   if(playing&&!viewing&&mode===3)cockpit(scene,camera,car,c,clock)
   else renderer.render(scene,camera)
@@ -429,7 +493,7 @@ async function setup(){
  }
  function loop(time){
   requestAnimationFrame(loop)
-  let dt=Math.min(.1,Math.max(0,time-last)/1000);last=time
+  const frameTime=(time-last)/1000,dt=Math.min(.1,Math.max(0,frameTime));last=time
   if(viewing){clock+=dt;draw(dt,{});return}
   if(inspecting){
    if(dirty)bay.render(renderer,car,scene)
@@ -437,6 +501,16 @@ async function setup(){
   }
   if(loading||paused||!playing&&!dirty)return
 
+  if(c.flight){
+   // The aircraft follows an analytic trajectory. A slow renderer must not
+   // stretch the flight the way it would a clamped ground physics step.
+   const h=Math.min(.8,Math.max(0,frameTime))*c.flight.rate
+   clock+=h
+   if(advanceFlight(c,h))land()
+   else airHud(c)
+   audio.update(c,c.throttle,true)
+   draw(dt,{});return
+  }
   const u=input()
   if(playing){
    acc+=dt;clock+=dt

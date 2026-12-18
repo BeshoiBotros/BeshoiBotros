@@ -27,7 +27,11 @@ export const specs=[
   tyreRadius:.349,efficiency:.79,muX:1.38,muY:1.065,brakeGrip:1.115,top:326.7,final:2.62,
   gears:[3.30,4.71,3.14,2.10,1.67,1.29,1,.84,.67],
   // Interpolate the supercharged V8 curve around the published peaks.
-  curve:[[800,490],[1600,673],[2400,783],[3400,875],[4500,959],[5400,941],[6300,901],[6600,843]]}
+  curve:[[800,490],[1600,673],[2400,783],[3400,875],[4500,959],[5400,941],[6300,901],[6600,843]]},
+ {name:'FALCON X1',model:'X1',aero:true,size:[5.04,2.16,1.24],power:850,weight:1620,drive:'AWD',color:0xff950b,
+  torque:970,band:[2300,6000],front:.49,wheelbase:2.86,track:[1.78,1.78],tyreRadius:.36,final:3.44,
+  cdA:.48,top:1000,cg:.37,muX:1.23,muY:1.14,pitchGain:.0027,rollGain:.0036,
+  gears:[3.48,5,3.2,2.143,1.55,1.03,.69,.45,.274]}
 ].map(profile=>{
  const s={...base,...profile}
  s.mass=s.weight+75

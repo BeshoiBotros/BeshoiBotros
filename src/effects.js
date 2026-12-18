@@ -47,11 +47,11 @@ export class AudioBus{
   this.motor(c,gas,inside,driving&&this.enabled)
   set(this.horn.gain,(c.traffic??c.trip?.driver?.traffic)?.horn>0?.37:0)
   set(this.pavement.frequency,96+Math.min(290,c.speed*4.2))
-  set(this.road.gain,Math.min(1,c.speed/30)*(c.map==='city'?.23:.16))
+  set(this.road.gain,c.flight?0:Math.min(1,c.speed/30)*(c.map==='city'?.23:.16))
   set(this.tyre.frequency,860+Math.sin(t*27)*36+Math.abs(c.slip)*230)
   const scrub=Math.max(...c.tyres.map(t=>Math.abs(t.slip)))
   set(this.squeal.gain,c.speed>5?Math.min(.48,Math.max(0,scrub-.048)*1.23+c.slide*.14):0)
-  set(this.air.gain,(inside?.000047:.000077)*c.speed**2+c.crash*.52)
+  set(this.air.gain,Math.min(.49,(inside?.000047:.000077)*c.speed**2)+c.crash*.52)
  }
 }
 export function skidEffects(scene){

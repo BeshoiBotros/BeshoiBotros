@@ -1,3 +1,5 @@
+import {fields,haze} from './aerial.js'
+import {verge,roadsideSpace,deckRadius} from './clearance.js'
 import {roadside} from './roadside.js'
 import {masonry,sea,horizon,treeMaterial,contactMaterial} from './egypt-materials.js'
 import {commuters} from './commuters.js'
@@ -20,13 +22,14 @@ function promenade(scene,atlas,materials){
   const p=atlas.at(s),q=atlas.at(s+4)
   const angle=Math.atan2(q.x-p.x,p.z-q.z),dx=Math.cos(angle),dz=Math.sin(angle)
   const x=p.x+dx*10.5,z=p.z+dz*10.5
+  if(!roadsideSpace(atlas,x,z,1.05))continue
   rails.push([x,.92,z,0,-angle,0,.3,.16,4.4],[x,.155,z,0,-angle,0,.44,.31,4.4])
   for(const offset of [-1.5,-.5,.5,1.5])pillars.push([x+dz*offset,.56,z-dx*offset,0,0,0,.11,.64,.11])
   if(s%24===4){
    lamps.push([x,.55,z,0,0,0,.35,1.1,.35],[x,3.1,z,0,0,0,.095,5.1,.095],[x,5.48,z,0,-angle,0,1.55,.09,.11])
    for(const side of [-.67,.67])bulbs.push([x+side*dx,5.71,z+side*dz,0,0,0,.22,.29,.22])
   }
-  if(s%36===0)tree(palms,x+dx*1.4,z+dz*1.4,10.7+Math.cos(s)*1.3,2,s)
+  if(s%36===0&&roadsideSpace(atlas,x+dx*1.4,z+dz*1.4,2.25))tree(palms,x+dx*1.4,z+dz*1.4,10.7+Math.cos(s)*1.3,2,s)
  }
  instances(scene,box,stone,rails,false)
  instances(scene,box,stone,pillars,false)
@@ -254,7 +257,7 @@ function plant(root,m,trees){
   [x+.32*h,.023,z+.94*h,0,Math.PI+.325,0,w,1,1.99*h,tint]),false)
  instances(root,m.floor,m.ao,trees.map(([x,,z,,,,w])=>[x,.018,z,0,0,0,w*.71,1,w*.69]),false)
 }
-function buildTile(features,materials){
+function buildTile(features,materials,atlas,air){
  const group=new T.Group(),roads=batch(),walls=batch(),flat=batch(),water=batch(),green=batch(),walk=batch()
  const trees=[],blocks=[]
  for(const {kind,pts,attr,left,top,right,bottom} of features){
@@ -265,6 +268,11 @@ function buildTile(features,materials){
    if(Math.hypot(left+126583,top+132492)<36||Math.hypot(left+1059,top+191)<26)continue
    const h=attr||(Math.min(right-left,bottom-top)<6?4.2:6+(seed%11)*3.15)
    const color=tones[seed%tones.length]
+   if(air){
+    const w=right-left,d=bottom-top
+    if(w>2&&d>2)blocks.push([(left+right)/2,h/2,(top+bottom)/2,0,0,0,w*.87,h,d*.87,color])
+    continue
+   }
    const heritage=Math.hypot(left,top)<2100
    const style=heritage?[0,1,0,3,0,1,2][seed%7]:top< -128500?[3,0,3,1,3,2][seed%6]:seed%4
    const startV=style<2?.504:.004
@@ -309,7 +317,7 @@ function buildTile(features,materials){
    const a=dx/len,b=dz/len
    const at=(l,r,y)=>[x+a*l-b*r,y,z+b*l+a*r]
    roads.quad(at(-.6,-width/2,0),at(-.6,width/2,0),at(len+.6,width/2,0),at(len+.6,-width/2,0),white,width/6,(len+1.2)/6)
-   if(width<6)continue
+   if(air||width<6)continue
    const lanes=Math.max(2,Math.round(width/3.55))
    for(let j=1;j<lanes;j++){
     const r=width*(j/lanes-.5)
@@ -324,12 +332,11 @@ function buildTile(features,materials){
     flat.quad(at(0,edge-.07,.011),at(0,edge+.07,.011),at(len,edge+.07,.011),at(len,edge-.07,.011),side===1?white:sand)
    }
    for(let l=12;l<len;l+=44){
-    const [tx,,tz]=at(l,-width/2-1.2,0)
-    blocks.push([tx,4.1,tz,0,0,0,.108,8.2,.108])
-    blocks.push([tx-b,8.1,tz+a,0,Math.atan2(a,b),0,2.3,.14,.24])
-    if(seed%3===0||z< -129000){
-     const [px,,pz]=at(l,width/2+1.9,0)
-     tree(trees,px,pz,9.4+2*Math.sin(px),seed%3,px)
+    for(const {type,x:px,z:pz} of verge(atlas,x+a*l,z+b*l,a,b,width)){
+     if(type==='light'){
+      blocks.push([px,4.1,pz,0,0,0,.108,8.2,.108])
+      blocks.push([px-b,8.1,pz+a,0,Math.atan2(a,b),0,2.3,.14,.24])
+     }else if(seed%3===0||z< -129000)tree(trees,px,pz,9.4+2*Math.sin(px),seed%3,px)
     }
    }
   }
@@ -340,7 +347,7 @@ function buildTile(features,materials){
  flat.finish(group,materials.flat)
  walls.finish(group,materials.wall,true)
  water.finish(group,materials.water)
- instances(group,materials.box,materials.steel,blocks,false)
+ instances(group,materials.box,air?materials.roofs:materials.steel,blocks,false)
  plant(group,materials,trees)
  return group
 }
@@ -359,7 +366,7 @@ function guidance(scene,atlas){
  for(let i=0;i<atlas.points.length;i++){
   const [x,z]=atlas.points[i],s=atlas.metres[i]
   const a=atlas.at(s-3),b=atlas.at(s+3),angle=Math.atan2(b.x-a.x,a.z-b.z)
-  const w=s>21500&&s<215300?8.1:s<2000||s>223110?3.5:4.9
+  const w=deckRadius(s)
   const side=d=>[x+Math.cos(angle)*d,.004,z+Math.sin(angle)*d]
   const sides=[side(-w),side(w)]
   if(prev){
@@ -387,10 +394,11 @@ function guidance(scene,atlas){
  const metal=new T.MeshStandardMaterial({color:0x85898a})
  for(let s=22200;s<214000;s+=3000){
   const p=atlas.at(s),g=new T.Group()
+  if(![-9.8,9.8].every(d=>roadsideSpace(atlas,p.x+d*Math.cos(p.yaw),p.z+d*Math.sin(p.yaw),.85)))continue
   g.position.set(p.x,0,p.z);g.rotation.y=-p.yaw;scene.add(g)
   mesh(g,new T.PlaneGeometry(10.5,3.3),board,0,8,0)
-  for(const x of [-8,8])mesh(g,new T.BoxGeometry(.22,9,.22),metal,x,4.5,0)
-  mesh(g,new T.BoxGeometry(16,.3,.27),metal,0,7.8,-.23)
+  for(const x of [-9.8,9.8])mesh(g,new T.BoxGeometry(.22,9,.22),metal,x,4.5,0)
+  mesh(g,new T.BoxGeometry(19.6,.3,.27),metal,0,7.8,-.23)
  }
  const marker=atlas.at(atlas.length)
  const flag=canvas(768,208,(g,w,h)=>{
@@ -401,7 +409,13 @@ function guidance(scene,atlas){
  })
  const end=mesh(scene,new T.PlaneGeometry(5.3,1.44),new T.MeshStandardMaterial({map:flag,side:T.DoubleSide}),marker.x+3,3.35,marker.z-8)
  end.rotation.y=-marker.yaw
- for(const k of [-1,1])mesh(scene,new T.BoxGeometry(.105,3.3,.105),metal,end.position.x+k*2*Math.cos(marker.yaw),1.65,end.position.z+k*2*Math.sin(marker.yaw))
+ const gap=[8,-8,12,-12,16,-16].find(d=>[-2,2].every(k=>roadsideSpace(atlas,
+  marker.x+(d+k)*Math.cos(marker.yaw),marker.z+(d+k)*Math.sin(marker.yaw),.8)))
+ end.visible=gap!==undefined
+ if(end.visible){
+  end.position.set(marker.x+gap*Math.cos(marker.yaw),3.35,marker.z+gap*Math.sin(marker.yaw))
+  for(const k of [-1,1])mesh(scene,new T.BoxGeometry(.105,3.3,.105),metal,end.position.x+k*2*Math.cos(marker.yaw),1.65,end.position.z+k*2*Math.sin(marker.yaw))
+ }
  return {deck,motorway,show(t){
   arrows.count=0
   if(t.guide.d>55)return
@@ -437,7 +451,7 @@ export function egypt(scene,[sky,asphalt,normal,cliff,rocks],atlas,assets){
   walk:new T.MeshLambertMaterial({...common,map:assets.tiles}),
   ao:contactMaterial(),floor:new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
   flat:new T.MeshLambertMaterial(common),water:sea(sky),palm:treeMaterial(assets.trees),leafShade:treeMaterial(assets.trees,true),
-  steel:new T.MeshStandardMaterial({color:0x676566}),box:new T.BoxGeometry(),plane:new T.PlaneGeometry()
+  roofs:new T.MeshLambertMaterial({color:0xb59d87}),steel:new T.MeshStandardMaterial({color:0x676566}),box:new T.BoxGeometry(),plane:new T.PlaneGeometry()
  }
  // Low-contrast rubber paths and dusty lane edges on the four-lane deck.
  const highway=materials.road.clone()
@@ -455,7 +469,7 @@ export function egypt(scene,[sky,asphalt,normal,cliff,rocks],atlas,assets){
  const base=assets.tiles.clone();base.colorSpace=T.SRGBColorSpace
  base.wrapS=base.wrapT=T.RepeatWrapping;base.repeat.set(640,640)
  const desertMap=assets.sand.clone();desertMap.repeat.set(240,240)
- const skyline=horizon(scene,assets)
+ const skyline=horizon(scene,assets),mist=haze(scene)
  const details=roadside(scene,atlas,materials,tree,plant)
  const ground=mesh(scene,new T.PlaneGeometry(2600,2600),new T.MeshStandardMaterial({map:base,color:0xe8ceb0,roughness:.94}))
  const animate=promenade(scene,atlas,materials)
@@ -465,15 +479,17 @@ export function egypt(scene,[sky,asphalt,normal,cliff,rocks],atlas,assets){
  gps.motorway.finish(scene,highway)
  landmarks(scene,materials)
  const fleet=new T.Group();scene.add(fleet)
- let updateCars
+ let updateCars,plots
  const chunks=new Map()
  let last
  return (p,time,c)=>{
   const i=grid(p.x),j=grid(p.z)
-  if(last!==i+','+j){
-   last=i+','+j
+  const air=!!c.flight&&p.y>138,radius=air?4:2
+  const key=[i,j,air].join()
+  if(last!==key){
+   last=key
    for(const [k,g] of chunks){
-    if(Math.abs(g.userData.x-i)<=2&&Math.abs(g.userData.z-j)<=2)continue
+    if(air===g.userData.air&&Math.abs(g.userData.x-i)<=radius&&Math.abs(g.userData.z-j)<=radius)continue
     scene.remove(g)
     for(const m of g.children){
      if(m.isInstancedMesh)m.dispose()
@@ -481,22 +497,29 @@ export function egypt(scene,[sky,asphalt,normal,cliff,rocks],atlas,assets){
     }
     chunks.delete(k)
    }
-   for(let x=i-2;x<=i+2;x++)for(let z=j-2;z<=j+2;z++){
+   for(let x=i-radius;x<=i+radius;x++)for(let z=j-radius;z<=j+radius;z++){
     const k=x+','+z
     if(chunks.has(k))continue
-    const tile=buildTile(atlas.tile(x,z),materials)
-    tile.userData={x,z};scene.add(tile);chunks.set(k,tile)
+    const tile=buildTile(atlas.tile(x,z),materials,atlas,air)
+    tile.userData={x,z,air};scene.add(tile);chunks.set(k,tile)
    }
   }
-  const desert=c.trip.guide.s>24000&&c.trip.guide.s<197000&&c.trip.guide.d<3000
-  skyline(p,desert)
-  details(p,c.trip,desert)
-  scene.fog.density=desert?.00285:.00335
-  ground.material.map=desert?desertMap:base
-  ground.material.color.setHex(desert?0xefbd84:0xe3dfde)
+  if(c.flight&&c.flight.pose.remaining<6)c.trip.guide=atlas.nearest(p.x,p.z)
+  const desert=!air&&c.trip.guide.s>24000&&c.trip.guide.s<197000&&c.trip.guide.d<3000
+  skyline(p,desert);mist(p,!!c.flight&&p.y>25)
+  details(p,c.trip,desert,air)
+  const climb=c.flight?Math.min(p.y/285,1):0
+  scene.fog.density=T.MathUtils.lerp(desert?.00285:.00335,.00134,climb)
+  if(air){plots??=fields();plots.repeat.set(3,3)}
+  ground.scale.setScalar(air?3:1)
+  desertMap.repeat.setScalar(air?720:240)
+  const farm=air&&p.z< -17000&&p.z> -115000
+  ground.material.map=farm?plots:desert||air?desertMap:base
+  ground.material.color.setHex(farm?0xc7c6ac:desert||air?0xc8a478:0xe3dfde)
   // Move only in whole texture periods so the pavement stays planted.
   const interval=650
-  ground.position.set(Math.round(p.x/interval)*interval,-.175,Math.round(p.z/interval)*interval)
+  ground.position.set(Math.round(p.x/interval)*interval,air?-1.5:-.175,Math.round(p.z/interval)*interval)
+  if(farm)plots.offset.set(ground.position.x/2600,-ground.position.z/2600)
   animate(time)
   materials.water.uniforms.time.value=time
   sun.position.set(p.x-28,64,p.z-128);sun.target.position.copy(p)
@@ -506,6 +529,6 @@ export function egypt(scene,[sky,asphalt,normal,cliff,rocks],atlas,assets){
    updateCars??=commuters(fleet,false)
    updateCars(driver,driver.traffic,atlas)
   }
-  gps.show(c.trip)
+  gps.show(c.flight?{guide:{d:Infinity}}:c.trip)
  }
 }

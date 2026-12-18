@@ -63,6 +63,8 @@
 <div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a> / OSRM</div>
 <div id="panorama" hidden dir="rtl"><button id="backView">رجوع للقيادة · L</button><span>اسحب علشان تبص حواليك</span></div>
 <nav>
+ <button id="falcon" dir="rtl" title="Falcon X1 · P"><i data-icon="plane"></i><span>FALCON X1</span></button>
+ <button id="emptyLane" class="home" dir="rtl" aria-pressed="true">طريق فاضي ✓</button>
  <button class="ride" id="reset" title="إصلاح السيارة وإعادتها إلى المسار (R)"><i data-icon="reset"></i></button>
  <button class="ride" id="cam" title="الكاميرا (C) · داخل السيارة (I)" aria-label="تبديل الكاميرا"><i data-icon="cam"></i></button>
  <button class="home" id="help" title="التحكم"><i data-icon="pad"></i></button>
@@ -70,6 +72,22 @@
  <button id="full" title="ملء الشاشة (F)"><i data-icon="full"></i></button>
  <button class="ride" id="pause" title="إيقاف مؤقت (Esc)"><i data-icon="pause"></i></button>
 </nav>
+<div id="airHud" dir="rtl">
+ <div id="flightCard"><small>FALCON X1 &nbsp; / &nbsp; AUTOPILOT</small><strong id="to"></strong>
+ <div id="phase"></div><div class="flightTrack"><div id="travelled"></div></div>
+ <div id="eta"></div></div>
+ <div id="instruments" dir="ltr"><strong id="mach"></strong><span id="height"></span></div>
+ <div id="airActions"><button id="fast" dir="ltr">1×</button><button id="abort">إلغاء والعودة</button></div>
+</div>
+<dialog id="planner" dir="rtl">
+ <header><div><small>FALCON X1 &nbsp; / &nbsp; MACH 1</small><h2>وجهة الطيران</h2></div><button id="cancelFlight" aria-label="رجوع">×</button></header>
+ <label for="destination">اختار مكان أو اضغط على شارع في الخريطة</label>
+ <select id="destination"></select>
+ <div id="landingZone"><canvas width="840" height="384" id="landingMap"></canvas>
+ <div><button id="closer" aria-label="تكبير">+</button><button id="farther" aria-label="تصغير">−</button></div></div>
+ <div id="flightInfo" role="status"></div>
+ <button class="primary" id="launch"><i data-icon="plane"></i> START · ابدأ الطيران</button>
+</dialog>
 <dialog id="panel" dir="rtl">
  <h2 id="heading"></h2>
  <div class="keys">
@@ -86,6 +104,7 @@
  <p>خفّف البنزين واضغط 2 لتثبيت الغيار الثاني قبل المنعطف. أي نقلة يدوية تثبّت الغيار حتى تغيّره أو تضغط T. لو دوران المحرك هيزيد عن الحد، خفّف السرعة وحاول تاني. للرجوع اضغط الفرامل مرة أخرى بعد التوقف.</p>
  <p>للتحكم التدريجي بالماوس أو اللمس، اضغط على الطريق واسحب يمين أو شمال للتوجيه، لفوق للبنزين ولتحت للفرامل. سيب السحب عشان ترفع رجلك وتسيب الدركسيون يرجع.</p>
  <p>مع يد اللعب استخدم العصا اليسرى والزنادين، وA لفرامل اليد، وLB لغيار أقل وRB لأعلى وY لتبديل وضع الفتيس.</p>
+ <p>من الجراج اضغط Falcon X1 أو P لاختيار العربية وخريطة مصر. اضغط «وجهة الطيران» ثم START. على السريع اختار «طريق فاضي» لتجربة ١٠٠٠ كم/س.</p>
  <p>خريطة مصر على زر 5 في الجراج. اتبع الأسهم الخضراء أو استكشف الشوارع. اضغط L للنظر حولك، وN للعودة إلى مسار الرحلة.</p>
  <p class="licenses">صوت M5 مقتبس من <a href="https://freesound.org/people/Omidzamani/sounds/755507/" target="_blank" rel="noopener">Car Rev · Omidzamani</a> بترخيص <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>. عُدّل ومُزج بطبقات محرك. للاستخدام غير التجاري.</p>
  <div class="actions"><button id="resume" class="primary">متابعة</button><button id="exit">السيارة والخريطة</button></div>

@@ -107,7 +107,7 @@ function cluster(g,c){
   g.font='italic 800 '+size+'px "Chakra Petch",sans-serif';g.fillStyle=color;g.textAlign='center';g.fillText(txt,x,y)
  }
  for(const side of [-1,1]){
-  const load=side<0?km/260:rpm
+  const load=side<0?km/(c.spec.aero?1000:260):rpm
   for(let j=0;j<51;j++){
    const t=j/50,a=t*2.06-.52,x=480+side*(193+164*Math.cos(a)),y=205-143*Math.sin(a)
    const l=j%5?14:27
@@ -116,7 +116,7 @@ function cluster(g,c){
    g.lineWidth=j%5?5:7;g.stroke()
   }
  }
- print(km,432,195,132);print('km/h',427,235,26,'#b3c9d9')
+ print(km,km>=1000?413:432,195,km>=1000?98:132);print('km/h',427,235,26,'#b3c9d9')
  print(c.gear<0?'R':(c.manual?'M':'D')+c.gear,599,181,62,'#60d4ff')
  print(Math.round(c.rpm/10)*10,729,190,39);print('RPM',729,222,22,'#b3c9d9')
  print((Math.abs(c.lat)/9.81).toFixed(2)+' G',232,190,33)

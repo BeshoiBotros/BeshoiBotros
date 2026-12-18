@@ -47,7 +47,7 @@ function controls(c,u,v,w,dt){
  const curvature=.45-.23*quick+.48*precision
  const shaped=c.steer*(1-curvature*(1-Math.abs(c.steer)))
  const trim=roadTrim(c,speed,quick)
- const user=shaped*(scale*trim+counter)
+ const user=shaped*(scale*trim+counter)*(s.aero?Math.min(1,(61/Math.max(1,speed))**1.65):1)
  const stabilizing=c.mode!=='off'&&v>4
  const road=c.mode==='road'
  // Steering assist acts at the rack only. Feed back rear slip, not the
@@ -176,11 +176,20 @@ export function dynamics(c,u,dt,surface,slope){
   if(!front)slide=Math.max(slide,Math.abs(t.kappa),Math.abs(t.slip))
  }
  const drag=.5*1.225*s.cdA*speed,rolling=mass*G*(surface<.8?.046:.013)/Math.max(speed,.55)
- const ax=(totalX-(drag+rolling)*v)/mass
+ // X1 turbine thrust is independent of the tyre contact patches. Blend
+ // it in above normal road speeds. Reverse thrust assists hard braking.
+ const thrust=s.aero&&v>0?clamp((v-32)/26,0,1)*(
+  43000*c.throttle**2*(1-c.hand)*(1-c.brake)*clamp((s.top/3.6-v+.55)/.8,0,1)
+  -32000*c.brake):0
+ const ax=(totalX+thrust-(drag+rolling)*v)/mass
  const ay=(totalY-(drag+rolling)*w)/mass
  const fxWorld=sin*ax+cos*ay-slope.x*G
  const fzWorld=-cos*ax+sin*ay-slope.z*G
  c.vx+=fxWorld*dt;c.vz+=fzWorld*dt
+ if(s.aero){
+  const ratio=Math.min(1,s.top/3.6/Math.max(1,Math.hypot(c.vx,c.vz)))
+  c.vx*=ratio;c.vz*=ratio
+ }
  c.omega+=moment/s.inertia*dt
  // Static hold on low gradients, including the automatic hill hold at rest.
  if(Math.hypot(c.vx,c.vz)<.12&&Math.abs(c.omega)<.1&&(!c.throttle||c.brake||c.hand)){

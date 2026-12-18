@@ -1,3 +1,4 @@
+import {falcon} from './falcon.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {specs} from './physics.js'
@@ -13,8 +14,11 @@ export function carModel(id){
  const led=new T.MeshBasicMaterial({color:0xff1b0a,toneMapped:false}),white=new T.MeshBasicMaterial({color:0xf6fbff})
  const box=(m,x,y,z,w,h,l,r=.012,group=body)=>mesh(group,r?new RoundedBoxGeometry(w,h,l,2,r):new T.BoxGeometry(w,h,l),m,x,y,z)
  const line=(m,r,pts)=>mesh(body,new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>V(...p))),pts.length*4,r,6),m)
- const axle=1.38,wide=id===1?.035:0
- if(spec.size){
+ const axle=spec.aero?1.43:1.38,wide=spec.aero?.018:id===1?.035:0
+ let transform
+ if(spec.aero){
+  transform=falcon({root,body,paint,carbon,trim,glass,steel,led,box,line})
+ }else if(spec.size){
   buildBody({spec,body,root,wheels,paint,carbon,rubber,trim,steel,dark,glass,red,led,white,box,line})
  }else{
   // Continuous side skins with circular wheel cutouts and flared shoulders.
@@ -144,7 +148,7 @@ export function carModel(id){
   const light=new T.Sprite(flare);light.position.set(.628*side,tail,length+.018);light.scale.set(.68,.285,1);body.add(light)
  }
  batch(body);body.traverse(k=>{if(k.isMesh)k.castShadow=true})
- if(!spec.size)for(const side of [-1,1])for(const z of [-axle,axle]){
+ if(!spec.size||spec.aero)for(const side of [-1,1])for(const z of [-axle,axle]){
   const hub=new T.Group(),rim=new T.Group();hub.add(rim);root.add(hub);hub.position.set(side*(.873+wide),.36,z)
   wheels.push({hub,rim,index:(z<0?0:2)+(side>0?1:0)})
   const cylinder=(m,r,d,x)=>{const geo=new T.CylinderGeometry(r,r,d,48);mesh(rim,geo,m,x*side,0,0).rotation.z=Math.PI/2}
@@ -183,5 +187,5 @@ export function carModel(id){
   if(spec.size)lamp.rotation.y=(rear?1:-1)*side*(spec.hp?.29:.446)
   lamp.userData.side=side;lamp.visible=false;indicators.push(lamp)
  }
- return {root,body,wheels,led,paint,flare,indicators}
+ return {root,body,wheels,led,paint,flare,indicators,transform}
 }

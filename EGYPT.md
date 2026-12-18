@@ -15,3 +15,9 @@ The gzip stream starts with a little-endian uint32 JSON byte count followed by p
 The game uses original AI-generated artwork for the façade atlas, distant skyline and tree cutouts. Buildings are extruded from available footprints. Shop fronts, parked cars, planting, guardrails, lighting, dunes and harbour details are illustrative. Parked cars are static collision objects. The trees and railings are scenery. A camera-facing tree and distant skyline can look flat from some viewpoints. Sea reflections use the sky panorama and animated wave normals.
 
 The photographic materials [Sandy Gravel](https://polyhaven.com/a/sandy_gravel), [Concrete Pavement 02](https://polyhaven.com/a/concrete_pavement_02), [Grass Ground](https://polyhaven.com/a/grass_ground), [Large Sandstone Blocks](https://polyhaven.com/a/large_sandstone_blocks), [Coast Land Rocks 01](https://polyhaven.com/a/coast_land_rocks_01), [Asphalt 02](https://polyhaven.com/a/asphalt_02) and [Kloppenheim 06 Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky) are available from Poly Haven under [CC0](https://polyhaven.com/license).
+
+## Falcon X1
+
+The route planner uses the same game atlas and snaps a selected point to a road centreline within 180 metres. Presets use the game's starting locations. The aircraft follows a direct simulated flight, with vertical departure and arrival at the two ends. Roads, buildings and water use a simplified level of detail during the cruise. Fields outside atlas coverage are procedural. This is fictional gameplay and does not provide aviation or street navigation.
+
+Placement of lamps and trees uses an exclusion zone around nearby road segments as well as the full width of the driving ribbon. It includes neighbouring tiles and the road surface overlap at junctions.
